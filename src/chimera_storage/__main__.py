@@ -1,0 +1,59 @@
+"""Command line for loose archives and compressed histories."""
+import argparse
+import json
+from pathlib import Path
+import sys
+import zlib
+
+from . import archive, pack, restore, restore_version, verify
+from .cdc import DEFAULT_SIZES
+from .formats import MODES
+from .frames import INDEX_FORMATS
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="chimera-storage", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    history = commands.add_parser("pack", help="pack revisions supplied oldest first")
+    history.add_argument("sources", type=Path, nargs="+")
+    history.add_argument("--index", choices=tuple(INDEX_FORMATS), default="rebuilt")
+    history.add_argument("--output", type=Path, required=True)
+    loose = commands.add_parser("chunk", help="store loose objects plus a JSON manifest")
+    loose.add_argument("source", type=Path)
+    loose.add_argument("--chunks", type=Path, required=True)
+    loose.add_argument("--manifest", type=Path, required=True)
+    for command in (history, loose):
+        command.add_argument("--mode", choices=MODES, default="auto")
+        command.add_argument("--sizes", nargs=3, type=int, default=DEFAULT_SIZES, metavar=("MIN", "AVG", "MAX"))
+    rebuild = commands.add_parser("restore", help="restore to a new file")
+    rebuild.add_argument("source", type=Path, help="packed history, or JSON manifest with --chunks")
+    rebuild.add_argument("--output", type=Path, required=True)
+    options = rebuild.add_mutually_exclusive_group()
+    options.add_argument("--version", type=int, help="one-based revision in history (default latest)")
+    options.add_argument("--chunks", type=Path, help="loose chunk directory")
+    check = commands.add_parser("verify", help="verify every revision in a packed history")
+    check.add_argument("source", type=Path)
+
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "chunk":
+            result = archive(args.source, args.chunks, args.manifest, mode=args.mode, sizes=args.sizes)
+        elif args.command == "pack":
+            result = pack(args.sources, args.output, mode=args.mode, sizes=args.sizes, index=args.index)
+        elif args.command == "verify":
+            result = verify(args.source)
+        else:
+            if args.chunks is None:
+                restore_version(args.source, args.output, version=args.version)
+            else:
+                restore(args.source, args.chunks, args.output)
+            result = {"restored": True}
+    except (OSError, ValueError, zlib.error) as exc:
+        print(f"chimera-storage: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

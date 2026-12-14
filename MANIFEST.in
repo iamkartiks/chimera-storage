@@ -1,0 +1,3 @@
+include benchmarks/run.py
+include docs/archive-format.md docs/benchmarks.md
+include tests/test_cli.py tests/test_storage.py
