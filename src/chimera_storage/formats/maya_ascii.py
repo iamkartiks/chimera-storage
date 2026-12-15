@@ -9,6 +9,12 @@ TYPED_PAYLOADS = tuple(f'-type "{kind}"' for kind in (
 
 
 def maya_anchors(stream: BinaryIO) -> list[int]:
+    # Maya can save gzip data with the regular .ma extension.
+    stream.seek(0)
+    signature = stream.read(2)
+    stream.seek(0)
+    if signature == b"\x1f\x8b":
+        return []
     anchors = []
     offset = 0
     for raw_line in stream:

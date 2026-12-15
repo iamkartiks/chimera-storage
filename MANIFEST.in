@@ -1,3 +1,4 @@
-include benchmarks/run.py
-include docs/archive-format.md docs/benchmarks.md
-include tests/test_cli.py tests/test_storage.py
+include benchmarks/run.py benchmarks/demo.py
+include docs/archive-format.md docs/benchmarks.md docs/maya-ascii.md
+include docs/figures/*.svg
+include tests/test_cli.py tests/test_storage.py tests/test_compact.py

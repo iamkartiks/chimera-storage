@@ -1,96 +1,101 @@
-# Reproducing the storage benchmark
+# How much does an additional version cost?
 
-The benchmark measures how much disk space a history takes compared with
-compressing each revision independently. It measures logical file lengths.
-The fixtures are deterministic Maya ASCII text generated solely by
-[the benchmark script](../benchmarks/run.py). No scenes or external downloads
-are needed to run the installed code.
+On twelve generated Maya ASCII revisions with one key changed per save,
+compaction reduced the last eleven saves from **17,555 to 2,110 bytes**.
+Including the first revision, the history shrank **13.6%**. Mixed edits
+and a single vertex array saw no benefit. These are controlled examples.
+The measurement uses logical file lengths and includes reconstruction data.
 
 ## Run
 
-After [installing the package](../README.md#install-locally), run from the checkout
+After [installing locally](../README.md#install-locally), run from the checkout
 
 ```sh
+python benchmarks/demo.py
 python benchmarks/run.py --versions 12 > results.json
 ```
 
-Progress goes to stderr. The JSON report includes per-revision growth,
-reference counts, unique objects, index verification and the zlib runtime.
-Temporary files are removed when each workload finishes. Running the script
-without options also generates 12 revisions per workload.
+The [two-version demo](../benchmarks/demo.py) checks reuse and restore.
+The [history benchmark](../benchmarks/run.py) writes progress to stderr
+and reports byte counts, per-revision growth, strategy decisions and restore
+checks as JSON. Both generate their own text in temporary directories.
+No input files, Maya installation or network access are needed.
 
-## What changes
+## Workloads
 
-The initial file has 256 transforms with a translation curve each.
-Each curve has 96 keys. SHAKE-256 expands the string `curve-N` for curve
-number N into deterministic integer values, printed with three decimal places.
-Both workloads start with the same file and use separate archives.
+- **Sparse** starts with 256 transforms, one translation curve per transform
+  and 96 keys per curve. Each later revision changes one value.
+- **Mixed** starts with the same data. It cycles through one key change,
+  adding a curve and transform, adjusting keys 25–48 on every fourth
+  curve, removing the new nodes, changing all curves and repeating a save.
+- **Vertices** moves one vertex per save in an indexed array of 4,096
+  three-dimensional points.
+- **Duplicate** adds an unchanged copy of the initial vertex array on a
+  second mesh. This control deliberately creates repeated geometry.
 
-- **Sparse** changes one value on one curve per subsequent revision.
-- **Mixed** cycles through six changes. It edits one key, inserts a transform
-  and curve, adjusts keys 25–48 on every fourth curve, removes the new pair
-  of nodes, applies a change across all curves and saves an identical copy.
-  Twelve versions contain the base, one complete cycle and the first five
-  changes of the next cycle.
-
-The four pack variants use the default CDC settings of 4,096, 16,384 and
-65,536 bytes. They deduplicate across all earlier revisions of that workload.
-Every method uses zlib level 6. Each independent baseline stream contains one
-whole revision. Every packed archive includes the header, all object data,
-references, lengths, index information and record checksums.
+SHAKE-256 expands fixed labels to deterministic 16-bit numbers printed
+with three decimals. Each profile has its own archive. The generated text
+exercises storage behavior. It has not been evaluated as a scene in Maya.
 
 ## Measured bytes
 
-Reference run on CPython 3.11.15 with blake3 1.0.8 and zlib 1.2.12.
-Compression sizes can vary between zlib builds. Each row covers 12 revisions.
-The last column compares the **entire** archive with independent zlib for that workload.
+The reference run used CPython 3.11.15, blake3 1.0.8 and zlib 1.2.12.
+Compression sizes and winning layouts can vary with zlib. Each row sums
+12 saves. The final column compares the last two columns of packed totals,
+using ordinary Maya packing as the baseline.
 
-| Workload | Method | First revision | Following 11 | Total bytes | Saved vs zlib |
+| Workload | Original bytes | Independent zlib | Raw CDC | Maya | Best guarded output | Extra saving vs Maya |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sparse | 3,309,156 | 1,286,225 | 241,470 | 126,933 | 109,675 | 13.60% |
+| Mixed | 3,313,932 | 1,288,322 | 603,866 | 395,799 | 395,799 | 0% |
+| Vertices | 1,010,028 | 452,053 | 176,145 | 176,145 | 176,145 | 0% |
+| Duplicate | 2,019,792 | 887,245 | 222,516 | 222,516 | 43,894 | 80.27% |
+
+The largest percentage depends on a second mesh sharing the initial geometry.
+The vertices control reveals what happens when that redundancy is absent.
+For sparse edits, the final archive is 91.47% smaller than independently
+compressing every revision. Ordinary Maya packing already saved 90.13%
+on this workload. The choice of denominator matters.
+
+### First version and growth
+
+| Workload | Method | First revision | Following 11 | Total bytes | References |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Sparse | Independent zlib | 107,189 | 1,179,036 | 1,286,225 | — |
-| Sparse | Raw CDC, stored | 108,252 | 133,933 | 242,185 | 81.171% |
-| Sparse | Raw CDC, rebuilt | 107,553 | 133,917 | 241,470 | 81.226% |
-| Sparse | Maya, stored | 126,614 | 17,565 | 144,179 | 88.791% |
-| Sparse | Maya, rebuilt | 109,378 | 17,555 | 126,933 | 90.131% |
-| Mixed | Independent zlib | 107,189 | 1,181,133 | 1,288,322 | — |
-| Mixed | Raw CDC, stored | 108,252 | 498,599 | 606,851 | 52.896% |
-| Mixed | Raw CDC, rebuilt | 107,553 | 496,313 | 603,866 | 53.128% |
-| Mixed | Maya, stored | 126,614 | 309,798 | 436,412 | 66.126% |
-| Mixed | Maya, rebuilt | 109,378 | 286,421 | 395,799 | 69.278% |
+| Sparse | Maya | 109,378 | 17,555 | 126,933 | 6,156 |
+| Sparse | Join stable runs | 107,596 | 8,775 | 116,371 | 276 |
+| Sparse | Join and test key intervals | 107,565 | 2,110 | 109,675 | 276 |
+| Mixed | Maya retained | 109,378 | 286,421 | 395,799 | 6,164 |
+| Vertices | Maya retained | 37,944 | 138,201 | 176,145 | 48 |
+| Duplicate | Maya | 58,772 | 163,744 | 222,516 | 84 |
+| Duplicate | Refine large objects | 38,240 | 5,654 | 43,894 | 588 |
 
-Uncompressed input totals are 3,309,156 bytes for sparse edits and
-3,313,932 bytes for mixed edits. The percentage formula is
-`100 × (1 − archive_bytes / independent_zlib_bytes)`. For
-`later_saving_vs_zlib_pct`, both terms exclude revision 1.
-The first packed revision includes the shared 8-byte file header.
-Every revision includes 40 bytes outside its compressed frame.
-These measurements exclude filesystem allocation, directory entries,
-backup copies and memory used while packing or restoring.
+On the sparse input, key grouping made a difference even with the same
+number of references as joining alone. On duplicate geometry, the recipe
+has seven times as many references, yet the archive is smaller. Choosing
+by chunk count would have missed both outcomes.
 
-## Interpreting the result
+## Controls and verification
 
-Maya boundaries isolate small key edits on this highly regular input.
-For sparse edits they produce 6,156 references, all shorter than 4 KiB,
-compared with 156 raw references. Their cost matters. Rebuilding the Maya
-index saves 17,246 bytes across the sparse history and 40,613 across the
-mixed history compared with storing individual digests. The index is
-checked at decode time in both variants.
+Each independent baseline compresses one complete revision with zlib
+level 6. Four packed histories use raw CDC or Maya hints at 4/16/64 KiB
+and either stored or rebuilt indexes. Both tables use rebuilt indexes.
+For comparison, storing individual digests takes the sparse Maya history
+to 144,179 bytes and the mixed one to 436,412 bytes. Reports include both.
 
-These fixtures emphasize animation curves. They cannot predict typical
-savings for arbitrary scenes, binary formats or workloads dominated by
-other commands. The benchmark measures storage and byte integrity. It
-does not measure latency, peak memory or scene behavior inside Maya.
+Three further histories start from ordinary Maya packing. They run
+`compact`, `compact --maya-keys` and `compact --maya-keys --refine`.
+Every trial includes the header, all payloads, ordered references, lengths,
+index information and checksums. [The selection rule](maya-ascii.md#choose-by-measured-cost-and-verify)
+rejects any candidate that increases a single record. Retaining the
+original makes the output a separate identical copy. Do not count both
+copies as space reclaimed.
 
-## Restore checks
+1. Hash each generated input with SHA-256 and verify each independent zlib stream.
+2. Pack and compact, check indexes and verify archive lengths on disk.
+3. Remove the generated inputs. Verify each history and restore each
+   revision into a fresh file. Compare its SHA-256 with the original digest.
 
-1. Compute SHA-256 for every generated input and check each independent
-   zlib stream against its input.
-2. Write four packed histories. Replay each one and compare the reconstructed
-   object index and revision digests with the encoder's results. Check byte
-   accounting against the actual file length.
-3. Remove the generated source files. Verify each history and restore each
-   revision from disk into a new file. Compare its SHA-256 with the saved digest.
-
-A successful default run checks 96 packed restores and 24 independent zlib
-round trips. A mismatch fails the run. No external reference files or application
-settings are evaluated.
+The default run tests 336 packed restores and 48 independent zlib round
+trips. A mismatch fails the run. These figures exclude physical allocation,
+scratch space, replicated copies and dependencies. Timing, memory usage
+and native Maya editability require separate evaluation.

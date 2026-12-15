@@ -29,9 +29,11 @@ class CommandTests(unittest.TestCase):
             cli("pack", "1.ma", "2.ma", "--output", "history.chs")
             for scene in work.glob("*.ma"):
                 scene.unlink()
+            stats = cli("compact", "history.chs", "--maya-keys", "--refine", "--output", "compact.chs")
+            self.assertEqual(stats["verified_restores"], 2)
             self.assertEqual(cli("verify", "history.chs")["verified_restores"], 2)
             for number, digest in enumerate(expected, 1):
-                cli("restore", "history.chs", "--version", str(number), "--output", "packed.ma")
+                cli("restore", "compact.chs", "--version", str(number), "--output", "packed.ma")
                 cli("restore", f"{number}.json", "--chunks", "cas", "--output", "loose.ma")
                 for name in ("packed.ma", "loose.ma"):
                     path = work / name

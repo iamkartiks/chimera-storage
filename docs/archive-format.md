@@ -21,8 +21,8 @@ The [Maya ASCII adapter](../src/chimera_storage/formats/maya_ascii.py)
 identifies UTF-8 lines containing animation curve declarations, key arrays
 or selected typed payloads. These are byte offsets at the start of each
 line. A hint within MAX bytes forces a cut there, even below MIN. Otherwise
-the raw algorithm applies. An invalid UTF-8 line disables all hints for the
-file. No command is evaluated or normalized.
+the raw algorithm applies. A gzip signature or invalid UTF-8 disables all hints
+for the file. No command is evaluated or normalized.
 
 ## Loose objects and JSON format 1
 
@@ -88,3 +88,12 @@ only after validation. Existing outputs are preserved. These unkeyed
 checksums detect accidental changes. They provide no authentication,
 encryption or repair. Decode only trusted archives. Keep separate backups
 and the original files during evaluation.
+
+
+## Optional history compaction
+
+`compact` writes the same CHS1 format with the same per-frame MP01 or MP02
+policy. It may change object IDs, chunk boundaries and record lengths. Restored
+files and revision order stay identical. A copy that wins no comparison
+retains the complete original encoding. The [Maya note](maya-ascii.md)
+describes the candidate layouts, acceptance rules and resource costs.

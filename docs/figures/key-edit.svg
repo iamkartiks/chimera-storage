@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 748" width="1200" height="748" role="img" aria-labelledby="title desc">
+  <title id="title">Keeping only a changed key interval</title>
+  <desc id="desc">A value at frame 24 changes from 5 to 8. The first and last pairs remain identical. Compare the compressed frames after joining stable neighbors. Keep the previous layout if any revision becomes larger.</desc>
+  <rect x="0" y="0" width="1200" height="748" rx="0" fill="#17181b" stroke="none" stroke-width="1.6"/>
+  <text x="54" y="53" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#ff785f" text-anchor="start">CHIMERA     /     OPTIONAL COMPACTION</text>
+  <text x="54" y="115" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="700" fill="#f5f5f6" text-anchor="start">A single key changes at frame 24</text>
+  <text x="1146" y="53" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#999ca9" text-anchor="end">MAYA ASCII     •     03</text>
+  <rect x="52" y="155" width="1096" height="264" rx="14" fill="#232428" stroke="#484a52" stroke-width="1.6"/>
+  <text x="83" y="201" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#999ca9" text-anchor="start">SAME CURVE    /    SAME INDEX RANGE</text>
+  <text x="83" y="266" font-family="Menlo, Consolas, monospace" font-size="23" font-weight="700" fill="#f5f5f6" text-anchor="start">v1.ma</text>
+  <rect x="207" y="225" width="535" height="62" rx="7" fill="#203831" stroke="#6ce1c0" stroke-width="1.6"/>
+  <text x="222" y="265" font-family="Menlo, Consolas, monospace" font-size="25" font-weight="400" fill="#6ce1c0" text-anchor="start">setAttr ".ktv[0:2]" 1 0</text>
+  <rect x="753" y="225" width="141" height="62" rx="7" fill="#3b3c44" stroke="#bfc1cb" stroke-width="1.6"/>
+  <text x="824" y="265" font-family="Menlo, Consolas, monospace" font-size="25" font-weight="700" fill="#bfc1cb" text-anchor="middle">24 5</text>
+  <rect x="905" y="225" width="213" height="62" rx="7" fill="#203831" stroke="#6ce1c0" stroke-width="1.6"/>
+  <text x="922" y="265" font-family="Menlo, Consolas, monospace" font-size="25" font-weight="400" fill="#6ce1c0" text-anchor="start">48 0;</text>
+  <text x="83" y="357" font-family="Menlo, Consolas, monospace" font-size="23" font-weight="700" fill="#f5f5f6" text-anchor="start">v2.ma</text>
+  <rect x="207" y="316" width="535" height="62" rx="7" fill="#203831" stroke="#6ce1c0" stroke-width="1.6"/>
+  <text x="222" y="356" font-family="Menlo, Consolas, monospace" font-size="25" font-weight="400" fill="#6ce1c0" text-anchor="start">setAttr ".ktv[0:2]" 1 0</text>
+  <rect x="753" y="316" width="141" height="62" rx="7" fill="#412923" stroke="#ff785f" stroke-width="1.6"/>
+  <text x="824" y="356" font-family="Menlo, Consolas, monospace" font-size="25" font-weight="700" fill="#ff785f" text-anchor="middle">24 8</text>
+  <rect x="905" y="316" width="213" height="62" rx="7" fill="#203831" stroke="#6ce1c0" stroke-width="1.6"/>
+  <text x="922" y="356" font-family="Menlo, Consolas, monospace" font-size="25" font-weight="400" fill="#6ce1c0" text-anchor="start">48 0;</text>
+  <path d="M474 386 v57" fill="none" stroke="#6ce1c0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="474" cy="443" r="4" fill="#6ce1c0"/>
+  <text x="474" y="479" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#6ce1c0" text-anchor="middle">Shared prefix</text>
+  <path d="M824 386 v57" fill="none" stroke="#ff785f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="824" cy="443" r="4" fill="#ff785f"/>
+  <text x="824" y="479" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#ff785f" text-anchor="middle">Changed pair</text>
+  <path d="M1011 386 v57" fill="none" stroke="#6ce1c0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="1011" cy="443" r="4" fill="#6ce1c0"/>
+  <text x="1011" y="479" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="700" fill="#6ce1c0" text-anchor="middle">Shared suffix</text>
+  <rect x="52" y="522" width="352" height="173" rx="14" fill="#232428" stroke="#484a52" stroke-width="1.6"/>
+  <text x="73" y="561" font-family="Menlo, Consolas, monospace" font-size="20" font-weight="700" fill="#ff785f" text-anchor="start">01</text>
+  <text x="118" y="562" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#f5f5f6" text-anchor="start">Find the edit</text>
+  <text x="73" y="617" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#bfc1cb" text-anchor="start">Compare complete pairs</text>
+  <text x="73" y="651" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#bfc1cb" text-anchor="start">of time and value.</text>
+  <rect x="424" y="522" width="352" height="173" rx="14" fill="#232428" stroke="#484a52" stroke-width="1.6"/>
+  <text x="445" y="561" font-family="Menlo, Consolas, monospace" font-size="20" font-weight="700" fill="#ff785f" text-anchor="start">02</text>
+  <text x="490" y="562" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#f5f5f6" text-anchor="start">Join stable runs</text>
+  <text x="445" y="617" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#bfc1cb" text-anchor="start">Merge neighbors that</text>
+  <text x="445" y="651" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#bfc1cb" text-anchor="start">always occur together.</text>
+  <rect x="796" y="522" width="352" height="173" rx="14" fill="#232428" stroke="#484a52" stroke-width="1.6"/>
+  <text x="817" y="561" font-family="Menlo, Consolas, monospace" font-size="20" font-weight="700" fill="#ff785f" text-anchor="start">03</text>
+  <text x="862" y="562" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#f5f5f6" text-anchor="start">Check each revision</text>
+  <text x="817" y="617" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#bfc1cb" text-anchor="start">Keep a smaller archive only</text>
+  <text x="817" y="651" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#bfc1cb" text-anchor="start">if no record grows.</text>
+</svg>

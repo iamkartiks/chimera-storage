@@ -8,6 +8,12 @@ the input bytes, including whitespace, comments and line endings.
 This is a research prototype. Keep independent backups. The [benchmarks](docs/benchmarks.md)
 use generated text and check exact restoration without launching Maya.
 
+![Six steps from a Maya ASCII save through shared chunks to a verified workfile](docs/figures/maya-workflow.svg)
+
+Read [what changes when an animator moves one key](docs/maya-ascii.md)
+for an illustrated walkthrough of Maya commands, the **100 shared + 20 new**
+example and how the archive accounts for every reference.
+
 ## Install locally
 
 Use Python 3.10 or newer. From the repository root on Linux or macOS, run
@@ -46,10 +52,30 @@ filenames, so keep a separate record of which revision is which.
 | --- | --- |
 | `--mode auto` | Default. Use Maya hints for `.ma` files and raw CDC for other files. |
 | `--mode raw` | Apply Gear CDC to the byte stream. |
-| `--mode maya` | Require a `.ma` extension. Invalid UTF-8 falls back to raw CDC. |
+| `--mode maya` | Require a `.ma` extension. Gzip and invalid UTF-8 use raw CDC. |
 | `--sizes MIN AVG MAX` | Set the raw CDC parameters in bytes. Defaults to `4096 16384 65536`. Maya hints can produce smaller chunks. |
 | `--index rebuilt` | Default for `pack`. Derive object hashes during replay and check a single digest per frame. |
 | `--index stored` | Write a 32-byte digest for every new object. |
+
+## Compact a completed history
+
+The optional offline pass works directly from an existing packed history.
+It checks the original, tries smaller layouts and verifies a separate output.
+The default pass joins chunks that always occur together. Add `--maya-keys`
+to isolate changed key ranges and `--refine` to test smaller cuts inside
+large objects. The original file stays intact.
+
+```sh
+chimera-storage compact demo/history.chs --maya-keys --refine --output demo/compact.chs
+chimera-storage restore demo/compact.chs --version 1 --output demo/first.ma
+cmp demo/v1.ma demo/first.ma
+```
+
+Each candidate must reduce total bytes without increasing **any** revision's
+growth. A tiny example can produce `"strategy": "original"` and zero savings.
+See [four generated workloads](docs/benchmarks.md) for both improvements
+and cases where the original wins. Compaction uses extra time, RAM and
+scratch space. It is intended for closed histories.
 
 ## Choose a storage layout
 
@@ -86,6 +112,7 @@ covers object IDs, verification and failure modes.
 
 ```sh
 python -m unittest discover -s tests -v
+python benchmarks/demo.py
 python benchmarks/run.py
 ```
 

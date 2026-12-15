@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import zlib
 
-from . import archive, pack, restore, restore_version, verify
+from . import archive, compact, pack, restore, restore_version, verify
 from .cdc import DEFAULT_SIZES
 from .formats import MODES
 from .frames import INDEX_FORMATS
@@ -18,6 +18,13 @@ def main(argv=None):
     history.add_argument("sources", type=Path, nargs="+")
     history.add_argument("--index", choices=tuple(INDEX_FORMATS), default="rebuilt")
     history.add_argument("--output", type=Path, required=True)
+    optimize = commands.add_parser("compact", help="try joining inseparable chunks in a completed history")
+    optimize.add_argument("source", type=Path)
+    optimize.add_argument("--output", type=Path, required=True)
+    optimize.add_argument("--maya-keys", action="store_true",
+                          help="also test cuts around changed Maya key intervals")
+    optimize.add_argument("--refine", action="store_true",
+                          help="also test finer Gear CDC within objects larger than 1 KiB")
     loose = commands.add_parser("chunk", help="store loose objects plus a JSON manifest")
     loose.add_argument("source", type=Path)
     loose.add_argument("--chunks", type=Path, required=True)
@@ -40,6 +47,8 @@ def main(argv=None):
             result = archive(args.source, args.chunks, args.manifest, mode=args.mode, sizes=args.sizes)
         elif args.command == "pack":
             result = pack(args.sources, args.output, mode=args.mode, sizes=args.sizes, index=args.index)
+        elif args.command == "compact":
+            result = compact(args.source, args.output, maya_keys=args.maya_keys, refine=args.refine)
         elif args.command == "verify":
             result = verify(args.source)
         else:

@@ -26,7 +26,14 @@ def _read(stream, size):
     return data
 
 
-def _replay(stream, version=None, output=None):
+def _write_record(stream, header, number, frame):
+    length = LENGTH.pack(len(frame))
+    stream.write(length)
+    stream.write(frame)
+    stream.write(_record_hash(header, number, length, frame))
+
+
+def _replay(stream, version=None, output=None, *, decoder=None):
     header = _read(stream, FILE_HEADER.size)
     magic, count = FILE_HEADER.unpack(header)
     if magic != b"CHS1" or not count:
@@ -36,7 +43,9 @@ def _replay(stream, version=None, output=None):
     if type(version) is not int or not 1 <= version <= count:
         raise ValueError(f"Version must be between 1 and {count}")
 
-    decoder, checks = Decoder(), []
+    if decoder is None:
+        decoder = Decoder()
+    checks = []
     total = os.fstat(stream.fileno()).st_size
     for number in range(1, version + 1):
         length = _read(stream, LENGTH.size)
@@ -63,10 +72,7 @@ def pack(sources, output, *, mode="auto", index="rebuilt", sizes=DEFAULT_SIZES) 
         stream.write(header)
         for number, source in enumerate(sources, 1):
             frame, stats, sha = encode(payloads(source, mode, sizes), known, index)
-            length = LENGTH.pack(len(frame))
-            stream.write(length)
-            stream.write(frame)
-            stream.write(_record_hash(header, number, length, frame))
+            _write_record(stream, header, number, frame)
             stats["frame_bytes"] = len(frame)
             stats["growth_bytes"] = len(frame) + LENGTH.size + 32 + (len(header) if number == 1 else 0)
             records.append(stats)

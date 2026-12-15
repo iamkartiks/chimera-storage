@@ -23,7 +23,8 @@ def encode(parts, index, policy):
     magic = INDEX_FORMATS[policy]
     refs, sizes, payload, hashes = (bytearray() for _ in range(4))
     whole, sha = blake3(), hashlib.sha256()
-    total = small = 0
+    prior = len(index)
+    total = small = reused = reused_bytes = 0
     for data in parts:
         if not data:
             continue
@@ -37,21 +38,31 @@ def encode(parts, index, policy):
             sizes.extend(UINT.pack(len(data)))
             hashes.extend(digest)
             payload.extend(data)
-        refs.extend(UINT.pack(index[digest]))
+        number = index[digest]
+        if number < prior:
+            reused += 1
+            reused_bytes += len(data)
+        refs.extend(UINT.pack(number))
 
     count = len(refs) // UINT.size
     header = HEADER.pack(magic, count, len(sizes) // UINT.size, whole.digest())
     trailer = hashes if policy == "stored" else _checksum(header, refs, sizes, hashes)
     compressor = zlib.compressobj(6)
     frame = b"".join(compressor.compress(part) for part in (header, refs, sizes, payload, trailer))
-    stats = {"source_bytes": total, "references": count, "below_4k": small}
+    stats = {
+        "source_bytes": total, "references": count, "below_4k": small,
+        "prior_references": reused, "prior_bytes": reused_bytes,
+        "new_objects": len(index) - prior, "new_payload_bytes": len(payload),
+        "repeat_references": count - reused - (len(index) - prior),
+    }
     return frame + compressor.flush(), stats, sha.digest()
 
 
 class Decoder:
     """Keep verified payloads in memory. The decoder never needs the encoder's index."""
 
-    def __init__(self):
+    def __init__(self, *, on_revision=None):
+        self.on_revision = on_revision
         self.objects = []
         self.index = {}
 
@@ -103,4 +114,6 @@ class Decoder:
             raise ValueError("Restored file digest mismatch")
         self.objects.extend(pending)
         self.index.update(additions)
+        if self.on_revision is not None:
+            self.on_revision(magic, refs, len(frame))
         return sha.digest()

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 704" width="1200" height="704" role="img" aria-labelledby="title desc">
+  <title id="title">How two revisions share 100 chunks</title>
+  <desc id="desc">The first file contains 100 objects. The second file references those 100 and adds 20. Both ordered recipes share a pool of 120 distinct objects. The generated example restores both files from each layout.</desc>
+  <rect x="0" y="0" width="1200" height="704" rx="0" fill="#17181b" stroke="none" stroke-width="1.6"/>
+  <text x="54" y="53" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#ff785f" text-anchor="start">CHIMERA     /     OBJECT REUSE</text>
+  <text x="54" y="115" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="700" fill="#f5f5f6" text-anchor="start">120 references. Only 20 new payloads.</text>
+  <text x="1146" y="53" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#999ca9" text-anchor="end">MAYA ASCII     •     02</text>
+  <rect x="52" y="153" width="1096" height="294" rx="14" fill="#232428" stroke="#484a52" stroke-width="1.6"/>
+  <text x="80" y="200" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#bfc1cb" text-anchor="start">ONE TILE   =   TEN DISTINCT OBJECTS</text>
+  <circle cx="787" cy="193" r="7" fill="#6ce1c0"/>
+  <text x="807" y="200" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#6ce1c0" text-anchor="start">Shared</text>
+  <circle cx="947" cy="193" r="7" fill="#ff785f"/>
+  <text x="967" y="200" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#ff785f" text-anchor="start">New in v2</text>
+  <text x="80" y="261" font-family="Menlo, Consolas, monospace" font-size="25" font-weight="700" fill="#f5f5f6" text-anchor="start">v1.ma</text>
+  <text x="80" y="293" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#bfc1cb" text-anchor="start">100 references</text>
+  <rect x="267" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="297" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M297 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="338" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="368" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M368 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="409" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="439" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M439 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="480" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="510" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M510 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="551" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="581" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M581 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="622" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="652" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M652 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="693" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="723" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M723 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="764" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="794" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M794 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="835" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="865" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M865 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="906" y="235" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="936" y="276" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <path d="M936 309 v27" fill="none" stroke="#6ce1c0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 5"/>
+  <rect x="977" y="235" width="61" height="66" rx="8" fill="#17181b" stroke="#484a52" stroke-width="1.5"/>
+  <rect x="1048" y="235" width="61" height="66" rx="8" fill="#17181b" stroke="#484a52" stroke-width="1.5"/>
+  <text x="80" y="370" font-family="Menlo, Consolas, monospace" font-size="25" font-weight="700" fill="#f5f5f6" text-anchor="start">v2.ma</text>
+  <text x="80" y="402" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="400" fill="#bfc1cb" text-anchor="start">120 references</text>
+  <rect x="267" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="297" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="338" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="368" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="409" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="439" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="480" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="510" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="551" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="581" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="622" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="652" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="693" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="723" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="764" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="794" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="835" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="865" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="906" y="344" width="61" height="66" rx="8" fill="#203831" stroke="#6ce1c0" stroke-width="1.5"/>
+  <text x="936" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#6ce1c0" text-anchor="middle">10</text>
+  <rect x="977" y="344" width="61" height="66" rx="8" fill="#412923" stroke="#ff785f" stroke-width="1.5"/>
+  <text x="1007" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#ff785f" text-anchor="middle">10</text>
+  <rect x="1048" y="344" width="61" height="66" rx="8" fill="#412923" stroke="#ff785f" stroke-width="1.5"/>
+  <text x="1078" y="385" font-family="Menlo, Consolas, monospace" font-size="22" font-weight="700" fill="#ff785f" text-anchor="middle">10</text>
+  <rect x="52" y="477" width="352" height="137" rx="14" fill="#232428" stroke="#484a52" stroke-width="1.6"/>
+  <text x="228" y="543" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="700" fill="#6ce1c0" text-anchor="middle">100</text>
+  <text x="228" y="585" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#bfc1cb" text-anchor="middle">Objects reused</text>
+  <rect x="424" y="477" width="352" height="137" rx="14" fill="#232428" stroke="#484a52" stroke-width="1.6"/>
+  <text x="600" y="543" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="700" fill="#ff785f" text-anchor="middle">+ 20</text>
+  <text x="600" y="585" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#bfc1cb" text-anchor="middle">Objects added</text>
+  <rect x="796" y="477" width="352" height="137" rx="14" fill="#232428" stroke="#484a52" stroke-width="1.6"/>
+  <text x="972" y="543" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="700" fill="#f5f5f6" text-anchor="middle">120</text>
+  <text x="972" y="585" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="400" fill="#bfc1cb" text-anchor="middle">Unique objects in total</text>
+  <text x="600" y="664" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="400" fill="#f5f5f6" text-anchor="middle">Both revisions keep an ordered recipe. Its size counts toward archive growth.</text>
+</svg>
