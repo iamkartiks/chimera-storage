@@ -41,9 +41,36 @@ def main(argv=None):
     check = commands.add_parser("verify", help="verify every revision in a packed history")
     check.add_argument("source", type=Path)
 
+    adaptive = commands.add_parser("adaptive", help="experimental Maya ASCII checkpoint archives")
+    actions = adaptive.add_subparsers(dest="action", required=True)
+    build = actions.add_parser("pack", help="choose chunks or patches per group of closed Maya revisions")
+    build.add_argument("sources", type=Path, nargs="+", help="ordered .ma files, oldest first")
+    build.add_argument("--output", type=Path, required=True, help="new archive directory")
+    build.add_argument("--spacing", type=int, default=8, help="maximum revisions per group")
+    build.add_argument("--policy", choices=("numeric", "cold"), default="numeric",
+                       help="cold also tries XZ for base and chunk frames")
+    inspect = actions.add_parser("verify", help="verify all adaptive parts and versions")
+    extract = actions.add_parser("restore", help="restore one verified revision")
+    for action in (inspect, extract):
+        action.add_argument("source", type=Path)
+        action.add_argument("--catalog-sha256", required=True, help="trusted digest from adaptive pack")
+    extract.add_argument("--version", type=int, required=True)
+    extract.add_argument("--output", type=Path, required=True)
+    extract.add_argument("--expected-sha256", help="independent SHA-256 of the requested .ma file")
+
     args = parser.parse_args(argv)
     try:
-        if args.command == "chunk":
+        if args.command == "adaptive":
+            from . import adaptive as checkpoints
+            if args.action == "pack":
+                result = checkpoints.pack(args.sources, args.output, spacing=args.spacing, policy=args.policy)
+            elif args.action == "verify":
+                result = checkpoints.verify(args.source, catalog_sha256=args.catalog_sha256)
+            else:
+                checkpoints.restore(args.source, args.output, version=args.version,
+                                    catalog_sha256=args.catalog_sha256, expected_sha256=args.expected_sha256)
+                result = {"restored": True}
+        elif args.command == "chunk":
             result = archive(args.source, args.chunks, args.manifest, mode=args.mode, sizes=args.sizes)
         elif args.command == "pack":
             result = pack(args.sources, args.output, mode=args.mode, sizes=args.sizes, index=args.index)
@@ -57,7 +84,7 @@ def main(argv=None):
             else:
                 restore(args.source, args.chunks, args.output)
             result = {"restored": True}
-    except (OSError, ValueError, zlib.error) as exc:
+    except (ImportError, OSError, RuntimeError, ValueError, zlib.error) as exc:
         print(f"chimera-storage: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result))

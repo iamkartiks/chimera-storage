@@ -77,6 +77,14 @@ See [four generated workloads](docs/benchmarks.md) for both improvements
 and cases where the original wins. Compaction uses extra time, RAM and
 scratch space. It is intended for closed histories.
 
+## Experimental adaptive checkpoints
+
+For a closed Maya ASCII history, [adaptive storage](docs/adaptive.md) tries
+chunk deduplication and delta compression for each independent group of
+revisions. Use `chimera-storage adaptive --help` for the opt-in commands.
+The experimental reader requires a trusted catalog digest. Standard CHS1
+commands and their dependencies stay unchanged.
+
 ## Choose a storage layout
 
 **Packed history** (`pack`) writes one compressed file containing all revisions
