@@ -4,12 +4,14 @@ import os
 from pathlib import Path
 import stat
 import struct
-from tempfile import TemporaryDirectory
+
+from .trees import check_names, new_tree, relative_names
 
 MAX_SOURCE = 128 * 1024**2
 HEADER = struct.Struct("<4sII")  # magic, revision count, maximum revisions per part
 ENTRY = struct.Struct("<Q32s")  # byte count, SHA-256
 MAGIC = b"HC01"
+NAMED = b"HC02"
 
 
 def _digest(stream):
@@ -47,10 +49,23 @@ def name(number):
     return f"part-{number:06d}.chs"
 
 
-def _encode(parts, revisions, spacing):
-    return (HEADER.pack(MAGIC, len(revisions), spacing)
+def _encode(parts, revisions, spacing, names):
+    suffix = b"" if names is None else b"\0".join(n.encode("utf-8") for n in names)
+    return (HEADER.pack(NAMED if names else MAGIC, len(revisions), spacing)
             + b"".join(ENTRY.pack(*row) for row in parts)
-            + b"".join(ENTRY.pack(*row) for row in revisions))
+            + b"".join(ENTRY.pack(*row) for row in revisions) + suffix)
+
+
+def paths(table):
+    """Return the ordered relative paths, or generate ordinals for legacy archives."""
+    tag, count, spacing = HEADER.unpack_from(table)
+    if tag == MAGIC:
+        return [f"v{i:04d}.ma" for i in range(1, count + 1)]
+    start = HEADER.size + (count + (count + spacing - 1) // spacing) * ENTRY.size
+    names = table[start:].decode("utf-8").split("\0")
+    if len(names) != count:
+        raise ValueError("Wrong number of paths in catalog")
+    return check_names(names)
 
 
 def load(directory, trusted):
@@ -64,11 +79,14 @@ def load(directory, trusted):
     if len(catalog) < HEADER.size:
         raise ValueError("Truncated catalog")
     tag, count, spacing = HEADER.unpack_from(catalog)
-    if tag != MAGIC or not count or not spacing:
+    if tag not in (MAGIC, NAMED) or not count or not spacing:
         raise ValueError("Invalid catalog header")
     nparts = (count + spacing - 1) // spacing
-    if len(catalog) != HEADER.size + (nparts + count) * ENTRY.size:
+    fixed = HEADER.size + (nparts + count) * ENTRY.size
+    if len(catalog) < fixed or (tag == MAGIC and len(catalog) != fixed):
         raise ValueError("Invalid catalog length")
+    if tag == NAMED:
+        paths(catalog)
     return catalog, count, spacing, nparts
 
 
@@ -84,7 +102,7 @@ def _cost(catalog, parts):
                 archive_bytes=stored + len(catalog) + len(root))
 
 
-def create(sources, directory, spacing, build_part):
+def create(sources, directory, spacing, build_part, *, source_root=None):
     sources, directory = list(map(Path, sources)), Path(directory)
     if not 1 <= len(sources) < 2**32 or type(spacing) is not int or not 1 <= spacing < 2**32:
         raise ValueError("Expected nonempty sources and a positive uint32 spacing")
@@ -96,29 +114,22 @@ def create(sources, directory, spacing, build_part):
         with path.open("rb") as f:
             if not f.read(20).startswith((b"//Maya ASCII", b"\xef\xbb\xbf//Maya ASCII")):
                 raise ValueError("Expected an uncompressed Maya ASCII header")
-    if os.path.lexists(directory):
-        raise FileExistsError(directory)
-    directory.parent.mkdir(parents=True, exist_ok=True)
+    names = None if source_root is None else relative_names(sources, source_root)
     identities, revisions = _snapshot(sources)
     parts = []
-    with TemporaryDirectory(dir=directory.parent, prefix=".checkpoint-") as scratch:
+    with new_tree(directory) as scratch:
         for number, start in enumerate(range(0, len(sources), spacing), 1):
             batch = sources[start:start + spacing]
             expected = revisions[start:start + spacing]
-            target = Path(scratch) / name(number)
+            target = scratch / name(number)
             checks = build_part(batch, target)
             if checks != expected:
                 raise ValueError("Source changed or replay mismatch")
             parts.append(entry(target))
         if _snapshot(sources) != (identities, revisions):
             raise ValueError("Source changed during checkpoint creation")
-        catalog = _encode(parts, revisions, spacing)
-        (Path(scratch) / "catalog.bin").write_bytes(catalog)
-        # Reserve a fresh directory only after all parts pass. Catalog is the completion marker.
-        directory.mkdir(mode=0o700)
-        for number in range(1, len(parts) + 1):
-            os.link(Path(scratch) / name(number), directory / name(number))
-        os.link(Path(scratch) / "catalog.bin", directory / "catalog.bin")
+        catalog = _encode(parts, revisions, spacing, names)
+        (scratch / "catalog.bin").write_bytes(catalog)
     return _cost(catalog, parts)
 
 

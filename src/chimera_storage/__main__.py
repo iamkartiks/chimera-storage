@@ -5,7 +5,8 @@ from pathlib import Path
 import sys
 import zlib
 
-from . import archive, compact, pack, restore, restore_version, verify
+from . import adaptive_cli, archive, compact, pack, restore, restore_version, verify
+from .archive import loose_health
 from .cdc import DEFAULT_SIZES
 from .formats import MODES
 from .frames import INDEX_FORMATS
@@ -40,36 +41,17 @@ def main(argv=None):
     options.add_argument("--chunks", type=Path, help="loose chunk directory")
     check = commands.add_parser("verify", help="verify every revision in a packed history")
     check.add_argument("source", type=Path)
+    scan = commands.add_parser("health", help="map bad loose chunks to affected manifest positions")
+    scan.add_argument("manifests", nargs="+", type=Path, help="supply in version order")
+    scan.add_argument("--chunks", type=Path, required=True)
 
-    adaptive = commands.add_parser("adaptive", help="experimental Maya ASCII checkpoint archives")
-    actions = adaptive.add_subparsers(dest="action", required=True)
-    build = actions.add_parser("pack", help="choose chunks or patches per group of closed Maya revisions")
-    build.add_argument("sources", type=Path, nargs="+", help="ordered .ma files, oldest first")
-    build.add_argument("--output", type=Path, required=True, help="new archive directory")
-    build.add_argument("--spacing", type=int, default=8, help="maximum revisions per group")
-    build.add_argument("--policy", choices=("numeric", "cold"), default="numeric",
-                       help="cold also tries XZ for base and chunk frames")
-    inspect = actions.add_parser("verify", help="verify all adaptive parts and versions")
-    extract = actions.add_parser("restore", help="restore one verified revision")
-    for action in (inspect, extract):
-        action.add_argument("source", type=Path)
-        action.add_argument("--catalog-sha256", required=True, help="trusted digest from adaptive pack")
-    extract.add_argument("--version", type=int, required=True)
-    extract.add_argument("--output", type=Path, required=True)
-    extract.add_argument("--expected-sha256", help="independent SHA-256 of the requested .ma file")
-
+    adaptive_cli.register(commands)
     args = parser.parse_args(argv)
     try:
         if args.command == "adaptive":
-            from . import adaptive as checkpoints
-            if args.action == "pack":
-                result = checkpoints.pack(args.sources, args.output, spacing=args.spacing, policy=args.policy)
-            elif args.action == "verify":
-                result = checkpoints.verify(args.source, catalog_sha256=args.catalog_sha256)
-            else:
-                checkpoints.restore(args.source, args.output, version=args.version,
-                                    catalog_sha256=args.catalog_sha256, expected_sha256=args.expected_sha256)
-                result = {"restored": True}
+            result = adaptive_cli.run(args)
+        elif args.command == "health":
+            result = loose_health(args.manifests, args.chunks)
         elif args.command == "chunk":
             result = archive(args.source, args.chunks, args.manifest, mode=args.mode, sizes=args.sizes)
         elif args.command == "pack":
@@ -88,7 +70,7 @@ def main(argv=None):
         print(f"chimera-storage: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result))
-    return 0
+    return 1 if result.get("healthy") is False else 0
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 from array import array
 import gzip
+from importlib import import_module
 import io
 from pathlib import Path
 import random
@@ -139,7 +140,7 @@ class CompactTests(unittest.TestCase):
             frame, stats, digest = encode(*args)
             return frame + (b'x' * 500 if calls == 2 else b''), stats, digest
 
-        with patch("chimera_storage.compact.encode", side_effect=inflate_second):
+        with patch.object(import_module("chimera_storage.compact"), "encode", side_effect=inflate_second):
             self.assertEqual(self.check(data)["decision"], "larger_revision")
         self.assertEqual(calls, 2)
         self.assertEqual(self.history.read_bytes(), self.copy.read_bytes())

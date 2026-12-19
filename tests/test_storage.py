@@ -6,6 +6,7 @@ import unittest
 import zlib
 
 from chimera_storage import archive, pack, restore, restore_version, verify
+from chimera_storage.archive import loose_health
 from chimera_storage.cdc import iter_payloads
 from chimera_storage.formats import boundaries
 from chimera_storage.frames import Decoder, encode
@@ -75,6 +76,22 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(stats["new_chunk_bytes"], len(changed))
         restore(second, self.objects, self.output)
         self.assertEqual(self.output.read_bytes(), self.source.read_bytes())
+
+    def test_health_maps_bad_shared_objects_and_manifest_errors(self):
+        archive(self.source, self.objects, self.recipe)
+        second = self.root / "other.json"
+        self.source.write_bytes(b"// other\n")
+        archive(self.source, self.objects, second)
+        cases = [self.recipe, second, self.recipe]
+        self.assertTrue(loose_health(cases, self.objects)["healthy"])
+        a, b = [c["content_hash"] for c in json.loads(self.recipe.read_text())["chunks"]]
+        (self.objects / a).unlink()
+        (self.objects / b).write_bytes(b"x")
+        report = loose_health(cases, self.objects)
+        self.assertEqual(report["affected_versions"], [1, 3])
+        self.assertEqual(report["failed_objects"], {a: [1, 3], b: [1, 3]})
+        second.write_text("{")
+        self.assertEqual(loose_health(cases, self.objects)["invalid_manifests"], [2])
 
     def test_corrupt_and_missing_chunk(self):
         archive(self.source, self.objects, self.recipe)

@@ -3,3 +3,5 @@ include docs/archive-format.md docs/benchmarks.md docs/maya-ascii.md
 include docs/figures/*.svg
 include tests/test_cli.py tests/test_storage.py tests/test_compact.py
 include docs/adaptive.md tests/test_adaptive.py
+include docs/recovery.md tests/test_recovery.py
+include examples/maya_version_up.py benchmarks/recovery.py

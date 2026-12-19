@@ -85,6 +85,11 @@ revisions. Use `chimera-storage adaptive --help` for the opt-in commands.
 The experimental reader requires a trusted catalog digest. Standard CHS1
 commands and their dependencies stay unchanged.
 
+The [save and recovery walkthrough](docs/recovery.md) shows how to queue closed
+versions, verify a second copy, check which versions are affected by damage and
+restore named files in one pass. Run `python benchmarks/recovery.py` with the
+adaptive prerequisites to try a complete recovery using disposable generated inputs.
+
 ## Choose a storage layout
 
 **Packed history** (`pack`) writes one compressed file containing all revisions
@@ -111,7 +116,8 @@ covers object IDs, verification and failure modes.
 - Use trusted local inputs and a filesystem with hard links. Restores publish
   to a new path after verification. They refuse to overwrite an existing file.
 - The packed decoder holds unique payloads in memory. A damaged early record
-  can prevent later restores. Checks detect corruption and cannot repair it.
+  can prevent later restores. Adaptive recovery needs a verified copy of
+  every affected part.
 - The archive stores file content only. File permissions, application state,
   referenced assets, plug-ins and external caches remain separate.
 - This development version may change its archive format. Keep original workfiles.

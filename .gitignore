@@ -40,3 +40,4 @@ archive/
 results/
 demo/
 catalog.bin
+*.pin

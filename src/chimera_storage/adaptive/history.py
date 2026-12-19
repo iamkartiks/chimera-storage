@@ -11,6 +11,7 @@ from ..frames import Decoder, encode
 from ..history import FILE_HEADER, LENGTH, _read, _record_hash, pack as pack_history
 from . import catalog, codec, schedule
 from .catalog import MAX_SOURCE
+from .trees import new_tree, separate
 
 PART = b"HP01"
 SHIFT = 60
@@ -44,7 +45,7 @@ def _layout(data, tag):
     return schedule.forward(data, intern=tag == INTERN)
 
 
-def _replay(stream, count, *, version=None, output=None):
+def _replay(stream, count, *, version=None, emit=None):
     header = _read(stream, FILE_HEADER.size)
     if header != FILE_HEADER.pack(PART, count):
         raise ValueError("Part header mismatch")
@@ -77,8 +78,8 @@ def _replay(stream, count, *, version=None, output=None):
         if not 0 < len(data) <= MAX_SOURCE:
             raise ValueError("Unsupported restored size")
         checks.append((len(data), digest))
-        if n == version and output is not None:
-            output.write(data)
+        if emit is not None:
+            emit(n, data, checks[-1])
     if len(checks) == count and stream.read(1):
         raise ValueError("Trailing part data")
     return checks
@@ -126,7 +127,7 @@ def _patch_group(batch, target, policy):
             _write(dst, header, i+1, winner, best)
 
 
-def pack(sources, output, *, policy="numeric", spacing=8):
+def pack(sources, output, *, policy="numeric", spacing=8, source_root=None):
     """Archive ordered Maya ASCII workfiles. Preserve the returned catalog SHA-256 separately."""
     if policy not in ("numeric", "cold"):
         raise ValueError("Unknown adaptive policy")
@@ -144,18 +145,23 @@ def pack(sources, output, *, policy="numeric", spacing=8):
         with target.open("rb") as stream:
             return _replay(stream, len(batch))
 
-    info = catalog.create(sources, output, spacing, build)
+    info = catalog.create(sources, output, spacing, build, source_root=source_root)
     return dict(**info, groups=groups, policy=policy, spacing=spacing)
 
 
-def _check(directory, table, count, spacing, parts, index, version=None, output=None):
+def _check(directory, table, count, spacing, parts, index, version=None, emit=None):
     start = index * spacing
     path = directory / catalog.name(index + 1)
-    with catalog.checked_open(path, catalog.row(table, index)) as stream:
-        checks = _replay(stream, min(spacing, count-start), version=version, output=output)
-    for i, entry in enumerate(checks):
-        if entry != catalog.row(table, parts + start + i):
+
+    def checked(ordinal, data, entry):
+        number = start + ordinal
+        if entry != catalog.row(table, parts + number - 1):
             raise ValueError("Replayed version length or SHA-256 mismatch")
+        if emit is not None and (version is None or ordinal == version):
+            emit(number, data, entry)
+
+    with catalog.checked_open(path, catalog.row(table, index)) as stream:
+        _replay(stream, min(spacing, count-start), version=version, emit=checked)
 
 
 def verify(directory, *, catalog_sha256):
@@ -167,23 +173,60 @@ def verify(directory, *, catalog_sha256):
     return dict(parts=parts, verified_restores=count)
 
 
-def restore(directory, output, *, version, catalog_sha256, expected_sha256=None):
+def restore_all(directory, output, *, catalog_sha256):
+    """Replay each checkpoint once and publish all files as one verified tree."""
+    directory = Path(directory)
+    separate(directory, output)
+    table, count, spacing, parts = catalog.load(directory, catalog_sha256)
+    names = catalog.paths(table)
+    written = 0
+    with new_tree(output) as stage:
+        def write(number, data, expected):
+            nonlocal written
+            path = stage / names[number - 1]
+            with new_output(path) as stream:
+                stream.write(data)
+                stream.seek(0)
+                if catalog._digest(stream) != expected:
+                    raise ValueError("Staged revision size or SHA-256 mismatch")
+            if catalog.entry(path) != expected:
+                raise ValueError("Restored revision size or SHA-256 mismatch")
+            written += 1
+
+        for index in range(parts):
+            _check(directory, table, count, spacing, parts, index, emit=write)
+        if written != count:
+            raise ValueError("Incomplete recovery")
+    return dict(parts=parts, verified_restores=written, named=table.startswith(catalog.NAMED))
+
+
+def restore(directory, output, *, version, catalog_sha256, expected_sha256=None,
+            original_path=False):
     """Check the requested part, replay its prefix and publish one verified file."""
     directory, output = Path(directory), Path(output)
     table, count, spacing, parts = catalog.load(directory, catalog_sha256)
     if type(version) is not int or not 1 <= version <= count:
         raise ValueError(f"Version must be between 1 and {count}")
-    if output.resolve().is_relative_to(directory.resolve()):
-        raise ValueError("Restore outside the archive directory")
+    separate(directory, output)
     if os.path.lexists(output):
         raise FileExistsError(output)
     expected = catalog.row(table, parts + version - 1)
     if expected_sha256 is not None and expected[1].hex() != expected_sha256.lower():
         raise ValueError("Requested version SHA-256 mismatch")
     index, offset = divmod(version-1, spacing)
-    with new_output(output) as staged:
-        _check(directory, table, count, spacing, parts, index, offset+1, staged)
-        staged.seek(0)
-        if catalog._digest(staged) != expected:
-            raise ValueError("Restored file size or SHA-256 mismatch")
+
+    def write(path):
+        with new_output(path) as staged:
+            _check(directory, table, count, spacing, parts, index, version=offset + 1,
+                   emit=lambda number, data, entry: staged.write(data))
+            staged.seek(0)
+            if catalog._digest(staged) != expected:
+                raise ValueError("Restored file size or SHA-256 mismatch")
+
+    if original_path:
+        name = catalog.paths(table)[version - 1]
+        with new_tree(output) as stage:
+            write(stage / name)
+        return output / name
+    write(output)
     return output
