@@ -10,7 +10,12 @@ import unicodedata
 
 
 def separate(*paths):
-    for a, b in combinations((Path(p).resolve() for p in paths), 2):
+    # Path.resolve() may retain a caller's spelling on a case-insensitive
+    # volume. Include destinations that do not exist at preflight time.
+    def key(path):
+        return Path(unicodedata.normalize("NFC", str(Path(path).resolve())).casefold())
+
+    for a, b in combinations(map(key, paths), 2):
         if a.is_relative_to(b) or b.is_relative_to(a):
             raise ValueError("Use separate source, archive, backup, receipt and output locations")
 
@@ -83,6 +88,10 @@ def _rename_new(source, destination):
 def new_tree(destination):
     """Stage beside the final location. Only a successful operation publishes."""
     destination = Path(destination)
+    # Native rename takes a NUL-terminated path. Do not silently truncate a
+    # Python caller's destination or create any staging directories for it.
+    if b"\0" in os.fsencode(destination):
+        raise ValueError("Invalid destination path")
     if os.path.lexists(destination):
         raise FileExistsError(destination)
     destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

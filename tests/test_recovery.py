@@ -294,6 +294,24 @@ class RecoveryTests(unittest.TestCase):
                          (self.root / "offline").read_bytes())
 
 
+class PathGuardTests(unittest.TestCase):
+    def test_invalid_tree_path_is_rejected_before_staging(self):
+        with TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "destination"):
+                with trees.new_tree(Path(tmp) / "checkout\0other"):
+                    self.fail("an invalid destination must never be staged")
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_separate_includes_case_and_normalization_aliases(self):
+        with TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "Café"
+            archive.mkdir()
+            for alias in ("CAFÉ", "Cafe\u0301"):
+                with self.assertRaises(ValueError):
+                    trees.separate(archive, Path(tmp) / alias / "copy.ma")
+            trees.separate(archive, Path(tmp) / "checkouts")
+
+
 class IntegrationExamples(unittest.TestCase):
     def test_maya_adapter_only_queues_closed_path(self):
         import runpy

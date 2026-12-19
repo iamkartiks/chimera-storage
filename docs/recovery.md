@@ -118,7 +118,10 @@ the restored files on disk. Older anonymous archives yield `v0001.ma`,
 `v0002.ma` and so on. Names cannot be inferred from those archives.
 For manual packing, `adaptive pack --source-root DIR` opts into relative
 paths. The catalog rejects traversal, absolute paths, duplicate names and
-case or normalization conflicts. Use these names only in private storage.
+case or normalization conflicts. To keep source, archive and checkout
+locations separate on portable storage, use distinct directory names even
+after Unicode normalization and case folding, including on Linux.
+Use these names only in private storage.
 
 Tree operations stage inside a private temporary directory beside the
 requested output. The final destination must be unused. Publishing uses an
