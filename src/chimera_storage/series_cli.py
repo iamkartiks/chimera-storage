@@ -17,6 +17,12 @@ def register(commands):
                         help="current committed count, zero for a fresh series")
     append.add_argument("--policy", choices=("numeric", "cold"), default="numeric")
     append.add_argument("--strategy", choices=("auto", "chunks", "patches"), default="auto")
+    append.add_argument("--bases", choices=("auto", "previous", "all"), default="auto",
+                        help="search verified parents in the current checkpoint")
+    append.add_argument("--checkpoints", choices=("adaptive", "fixed"), default="adaptive",
+                        help="allow early independent saves, or use only fixed boundaries")
+    append.add_argument("--max-ancestor-bytes", type=int,
+                        help="limit decoded prior scene bytes for each new checkout")
     mode = append.add_mutually_exclusive_group()
     mode.add_argument("--source-root", type=Path, help="required for named scenes")
     mode.add_argument("--tickets", action="store_true", help="inputs are adaptive enqueue tickets")
@@ -56,6 +62,8 @@ def run(args):
     if args.action == "append":
         return series.append(src, args.sources, expected_version=args.expected_version,
                              replica=args.replica, source_root=args.source_root,
+                             bases=args.bases, checkpoints=args.checkpoints,
+                             max_ancestor_bytes=args.max_ancestor_bytes,
                              tickets=args.tickets, policy=args.policy, strategy=args.strategy, **check)
     if args.action == "info":
         return series.info(src, **check)

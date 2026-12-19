@@ -15,8 +15,10 @@ def info(directory, *, ledger, expected_head=None):
     """Read authenticated metadata and logical storage costs, without decoding scenes."""
     state = log.load(directory, ledger, expected_head)
     result = state.summary()
+    costs = state.replay_costs()
     result["records"] = [
         dict(version=n, kind=r.kind, parent=r.parent or None, original_bytes=r.size,
+             depth=costs[n][0], ancestor_bytes=costs[n][1],
              payload_bytes=None if n <= state.sealed else r.stored)
         for n, r in enumerate(state.rows, 1)
     ]

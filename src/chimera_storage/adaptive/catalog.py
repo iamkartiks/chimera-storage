@@ -8,6 +8,7 @@ import struct
 from .trees import check_names, new_tree, relative_names
 
 MAX_SOURCE = 128 * 1024**2
+MAYA_HEADERS = (b"//Maya ASCII", b"\xef\xbb\xbf//Maya ASCII")
 HEADER = struct.Struct("<4sII")  # magic, revision count, maximum revisions per part
 ENTRY = struct.Struct("<Q32s")  # byte count, SHA-256
 MAGIC = b"HC01"
@@ -110,7 +111,7 @@ def validate_sources(sources):
         if not 0 < path.stat().st_size <= MAX_SOURCE:
             raise ValueError("Expected a nonempty Maya ASCII file of at most 128 MiB")
         with path.open("rb") as f:
-            if not f.read(20).startswith((b"//Maya ASCII", b"\xef\xbb\xbf//Maya ASCII")):
+            if not f.read(20).startswith(MAYA_HEADERS):
                 raise ValueError("Expected an uncompressed Maya ASCII header")
 
 

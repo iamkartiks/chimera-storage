@@ -95,7 +95,10 @@ disk is useful for testing but cannot protect against losing that disk.
 
 Each interval starts independently at version 1, 1 + spacing, and so on.
 A dependent revision references a single verified original within the
-interval. A batch boundary does not force another full save. An exact repeat
+interval. The default selector tests the preceding save and can try an
+earlier one. If a full save is no larger than the best delta, it starts a
+new group early. [Checkpoint and base selection](checkpoints.md) explains
+the controls, replay limits and a case where fixed spacing saves more. A batch boundary does not force another full save. An exact repeat
 uses a zero-byte alias. The default `--strategy auto` tries both Maya-aware
 chunk references and Zstandard patches. Choose `chunks` or `patches` to study
 one dependent encoding. The default `--policy numeric` compares zlib,

@@ -60,6 +60,9 @@ def init(directory, *, ledger, catalog_sha256=None, spacing=None, named=None):
     """Create an empty series, or give a verified sealed archive an append area."""
     directory, ledger = Path(directory), Path(ledger)
     separate(directory, ledger)
+    if ((named is not None and type(named) is not bool) or
+            (spacing is not None and (type(spacing) is not int or not 1 <= spacing < log.LIMIT))):
+        raise ValueError("Expected a boolean naming mode and positive uint32 spacing")
     prefix = b""
     if catalog_sha256 is not None:
         log.require_dir(directory)
@@ -75,8 +78,6 @@ def init(directory, *, ledger, catalog_sha256=None, spacing=None, named=None):
         spacing = 8
     if named is None:
         named = False
-    if type(named) is not bool or type(spacing) is not int or not 1 <= spacing < log.LIMIT:
-        raise ValueError("Expected a boolean naming mode and positive uint32 spacing")
     return _prepare(directory, ledger, prefix, spacing, named)
 
 
@@ -99,7 +100,7 @@ def _independent(a, b):
 
 def append(directory, sources, *, ledger, expected_version, expected_head=None,
            source_root=None, replica=None, policy="numeric", strategy="auto",
-           tickets=False):
+           tickets=False, bases="auto", checkpoints="adaptive", max_ancestor_bytes=None):
     """Commit an ordered batch once. Never read earlier input paths or edit a workfile."""
     roots = [Path(directory), Path(ledger)]
     if replica is not None:
@@ -131,11 +132,13 @@ def append(directory, sources, *, ledger, expected_version, expected_head=None,
     catalog.validate_sources(paths)
     snapshot = catalog._snapshot(paths)
     before = state.summary()["archive_bytes"]
-    chooser = Selector(state, policy, strategy)
+    chooser = Selector(state, policy, strategy, bases, checkpoints, max_ancestor_bytes)
     rows, decisions = [], []
     for number, (path, name, entry) in enumerate(zip(paths, names, snapshot[1]), expected_version+1):
         data = log.checked(path, entry[1], entry[0])
-        parent, choice = chooser.add(data)
+        if not data.startswith(catalog.MAYA_HEADERS):
+            raise ValueError("Maya ASCII header changed before the snapshot")
+        parent, choice, details = chooser.add(data)
         row = log.Entry(parent, choice.tag, *entry, len(choice.blob),
                         sha256(choice.blob).digest(), name)
         if row.stored:
@@ -144,7 +147,7 @@ def append(directory, sources, *, ledger, expected_version, expected_head=None,
         rows.append(row)
         decisions.append(dict(version=number, parent=parent or None, kind=row.kind,
                               payload_bytes=row.stored, reused_bytes=choice.reused_bytes,
-                              new_chunks=choice.new_chunks))
+                              new_chunks=choice.new_chunks, **details))
 
     # A manifest and its payloads are unreachable until the new ledger slot exists.
     # Competing writers can have different batch lengths but share the same slot.

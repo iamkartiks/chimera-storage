@@ -7,3 +7,5 @@ include docs/recovery.md tests/test_recovery.py
 include examples/maya_version_up.py benchmarks/recovery.py
 include docs/series.md benchmarks/series.py
 include tests/test_series*.py
+include benchmarks/checkpoints.py tests/test_checkpoints.py
+include docs/checkpoints.md

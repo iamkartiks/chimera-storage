@@ -170,6 +170,19 @@ class SeriesTests(unittest.TestCase):
             self.append(0, path)
         self.assertEqual(series.verify(self.store, ledger=self.ledger)["verified_restores"], 0)
 
+    def test_replaced_header_between_preflight_and_snapshot(self):
+        self.init()
+        from chimera_storage.adaptive import catalog
+        snapshot = catalog._snapshot
+
+        def replace(paths):
+            paths[0].write_bytes(b"FOR4")
+            return snapshot(paths)
+
+        with patch.object(catalog, "_snapshot", side_effect=replace), self.assertRaises(ValueError):
+            self.append(0, self.paths[0])
+        self.assertEqual(len(ledger.read_pins(self.ledger)), 1)
+
     def test_tickets_and_mirrored_appends(self):
         self.init(named=True)
         replica = self.root / "backup"
@@ -258,7 +271,8 @@ class SeriesTests(unittest.TestCase):
         replica = self.root / "replica"
         cli("replicate", "--output", replica)
         cli("append", *self.paths[1:3], "--source-root", self.files, "--expected-version", "1",
-            "--replica", replica, "--policy", "cold", "--strategy", "patches")
+            "--replica", replica, "--policy", "cold", "--strategy", "patches",
+            "--bases", "all", "--checkpoints", "adaptive", "--max-ancestor-bytes", "65536")
         cli("append", self.paths[3], "--source-root", self.files, "--expected-version", "1",
             success=False)
         self.assertEqual(cli("info")["versions"], 3)

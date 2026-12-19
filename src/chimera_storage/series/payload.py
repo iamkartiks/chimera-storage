@@ -9,6 +9,7 @@ In both ranges the layout is raw, schedule lanes, or interned schedules.
 Tag 16 refers to an identical parent without a payload. The enclosing ledger
 authenticates the parent, encoded payload and reconstructed source by SHA-256.
 """
+from contextlib import closing
 from dataclasses import dataclass, field
 from io import BytesIO
 import lzma
@@ -77,12 +78,12 @@ def _layout(data, mode):
     return data if mode == 0 else schedule.forward(data, intern=mode == 2)
 
 
-def _zstd(data, parent):
+def _zstd(data, parent, modes=range(3)):
     # Isolate CLI input names and remove temporary sources even on failure.
     with TemporaryDirectory() as folder:
         current = Path(folder) / "current"
         previous = None if parent is None else Path(folder) / "previous"
-        for mode in range(3):
+        for mode in modes:
             packed = _layout(data, mode)
             if len(packed) > MAX_SOURCE:
                 continue
@@ -94,6 +95,14 @@ def _zstd(data, parent):
             current.write_bytes(packed)
             tag = (RAW if parent is None else PATCH) + mode
             yield Candidate(tag, codec.patch(current, previous))
+
+
+def same_layout(data, parent, tag):
+    """Try a previous patch layout once. An oversized transformed parent cannot be used."""
+    if not PATCH <= tag < ALIAS:
+        raise ValueError("Expected a patch tag")
+    with closing(_zstd(data, parent, (tag-PATCH,))) as frames:
+        return next(frames, None)
 
 
 def _cost(candidate):

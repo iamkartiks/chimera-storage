@@ -97,6 +97,9 @@ adaptive archive. Use `chimera-storage series --help` for incremental writes,
 inspection, selective checkout and replica recovery. A protected, separate
 ledger commits each batch. Run `python benchmarks/series.py` to verify
 100 reused chunks and 20 new chunks across two appends with generated data.
+The [checkpoint controls](docs/checkpoints.md) compare previous and earlier
+bases, show when an early full save costs more, and explain how to limit
+the number of prior bytes a checkout must reconstruct.
 
 ## Choose a storage layout
 

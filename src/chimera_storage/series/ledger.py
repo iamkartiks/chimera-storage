@@ -152,6 +152,21 @@ class State:
     def path(self, number):
         return self.rows[number-1].name or f"v{number:04d}.ma"
 
+    def replay_costs(self):
+        """Ancestor count and decoded bytes per ordinal, excluding the requested scene."""
+        costs = {}
+        for n, row in enumerate(self.rows, 1):
+            parent = row.parent
+            if n <= self.sealed and (n-1) % self.spacing:
+                # The old reader replays the prefix of its entire sealed part.
+                parent = n-1
+            if parent:
+                depth, total = costs[parent]
+                costs[n] = depth+1, total+self.rows[parent-1].size
+            else:
+                costs[n] = 0, 0
+        return costs
+
     def summary(self):
         data = sum(r.stored for r in self.rows)
         if self.prefix:
