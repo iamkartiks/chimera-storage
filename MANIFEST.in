@@ -5,3 +5,5 @@ include tests/test_cli.py tests/test_storage.py tests/test_compact.py
 include docs/adaptive.md tests/test_adaptive.py
 include docs/recovery.md tests/test_recovery.py
 include examples/maya_version_up.py benchmarks/recovery.py
+include docs/series.md benchmarks/series.py
+include tests/test_series*.py

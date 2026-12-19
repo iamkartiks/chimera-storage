@@ -102,10 +102,8 @@ def _cost(catalog, parts):
                 archive_bytes=stored + len(catalog) + len(root))
 
 
-def create(sources, directory, spacing, build_part, *, source_root=None):
-    sources, directory = list(map(Path, sources)), Path(directory)
-    if not 1 <= len(sources) < 2**32 or type(spacing) is not int or not 1 <= spacing < 2**32:
-        raise ValueError("Expected nonempty sources and a positive uint32 spacing")
+def validate_sources(sources):
+    """Common input contract for sealed and appendable Maya histories."""
     for path in sources:
         if path.suffix.lower() != ".ma" or not stat.S_ISREG(path.lstat().st_mode):
             raise ValueError("Supply regular Maya ASCII .ma files")
@@ -114,6 +112,13 @@ def create(sources, directory, spacing, build_part, *, source_root=None):
         with path.open("rb") as f:
             if not f.read(20).startswith((b"//Maya ASCII", b"\xef\xbb\xbf//Maya ASCII")):
                 raise ValueError("Expected an uncompressed Maya ASCII header")
+
+
+def create(sources, directory, spacing, build_part, *, source_root=None):
+    sources, directory = list(map(Path, sources)), Path(directory)
+    if not 1 <= len(sources) < 2**32 or type(spacing) is not int or not 1 <= spacing < 2**32:
+        raise ValueError("Expected nonempty sources and a positive uint32 spacing")
+    validate_sources(sources)
     names = None if source_root is None else relative_names(sources, source_root)
     identities, revisions = _snapshot(sources)
     parts = []

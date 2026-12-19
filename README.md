@@ -90,6 +90,14 @@ versions, verify a second copy, check which versions are affected by damage and
 restore named files in one pass. Run `python benchmarks/recovery.py` with the
 adaptive prerequisites to try a complete recovery using disposable generated inputs.
 
+## Append one save at a time
+
+[Appendable Maya series](docs/series.md) can start empty or extend a sealed
+adaptive archive. Use `chimera-storage series --help` for incremental writes,
+inspection, selective checkout and replica recovery. A protected, separate
+ledger commits each batch. Run `python benchmarks/series.py` to verify
+100 reused chunks and 20 new chunks across two appends with generated data.
+
 ## Choose a storage layout
 
 **Packed history** (`pack`) writes one compressed file containing all revisions

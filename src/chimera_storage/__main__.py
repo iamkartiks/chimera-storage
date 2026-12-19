@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import zlib
 
-from . import adaptive_cli, archive, compact, pack, restore, restore_version, verify
+from . import adaptive_cli, archive, compact, pack, restore, restore_version, series_cli, verify
 from .archive import loose_health
 from .cdc import DEFAULT_SIZES
 from .formats import MODES
@@ -46,10 +46,13 @@ def main(argv=None):
     scan.add_argument("--chunks", type=Path, required=True)
 
     adaptive_cli.register(commands)
+    series_cli.register(commands)
     args = parser.parse_args(argv)
     try:
         if args.command == "adaptive":
             result = adaptive_cli.run(args)
+        elif args.command == "series":
+            result = series_cli.run(args)
         elif args.command == "health":
             result = loose_health(args.manifests, args.chunks)
         elif args.command == "chunk":
