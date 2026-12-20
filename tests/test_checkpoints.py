@@ -112,7 +112,8 @@ class CheckpointTests(unittest.TestCase):
         series.init(store, ledger=pins)
         for invalid in (dict(max_ancestor_bytes=-1), dict(max_ancestor_bytes=True),
                         dict(max_ancestor_bytes=100, checkpoints="fixed"), dict(checkpoints="bad"),
-                        dict(bases="bad"), dict(strategy="bad"), dict(policy="bad")):
+                        dict(bases="bad"), dict(strategy="bad"), dict(policy="bad"),
+                        dict(max_cache_bytes=-1), dict(max_cache_bytes=True), dict(max_cache_bytes=0.1)):
             with self.assertRaises(ValueError):
                 series.append(store, self.paths[:1], ledger=pins, expected_version=0, **invalid)
         self.assertEqual(len(ledger.read_pins(pins)), 1)
@@ -167,3 +168,89 @@ class CheckpointTests(unittest.TestCase):
             parent, _, _ = choose.add(b"z")
             single.assert_called_once_with(b"z", b"x", payload.PATCH+1)
             self.assertEqual(parent, 1)
+
+    def test_tiny_patch_gate_fallback_and_ties(self):
+        store, pins = self.root / "a", self.root / "pins"
+        series.init(store, ledger=pins)
+        full = payload.Candidate(payload.RAW, b"x"*1024)
+        for length in (16, 17):
+            choose = selection.Selector(ledger.load(store, pins), "numeric", "patch-first",
+                                        "auto", "adaptive", None)
+            choices = [payload.Candidate(payload.PATCH, b"p"*length),
+                       payload.Candidate(0, b"c"*length)]
+            with patch.object(payload, "independent", return_value=full), \
+                    patch.object(payload, "dependent", side_effect=choices) as dependent:
+                choose.add(b"x"*1024)
+                _, selected, info = choose.add(b"x"*1023 + b"y")
+                if length == 16:
+                    self.assertEqual(selected, choices[0])
+                    self.assertEqual(info["chunk_trials_skipped"], 1)
+                    self.assertEqual(dependent.call_count, 1)
+                else:
+                    self.assertEqual(selected, choices[1])
+                    self.assertEqual(info["chunk_trials_skipped"], 0)
+                    self.assertEqual([c.args[-1] for c in dependent.call_args_list], ["patches", "chunks"])
+
+    def test_patch_first_prices_chunks_for_reordered_blocks(self):
+        blocks = [shake_256(bytes([i])).digest(256) for i in range(12)]
+        a, b = b"".join(blocks), b"".join(reversed(blocks))
+        self.assertTrue(selection._stable_order(a, a[:-3]+b"123"))
+        self.assertFalse(selection._stable_order(a, b))
+        self.assertFalse(selection._stable_order(a, b"0"*len(a)))
+        self.assertFalse(selection._stable_order(b"hi", b"hi"))
+        store, pins = self.root / "a", self.root / "pins"
+        series.init(store, ledger=pins)
+        choose = selection.Selector(ledger.load(store, pins), "numeric", "patch-first",
+                                    "auto", "adaptive", None)
+        full = payload.Candidate(payload.RAW, b"f"*2048)
+        patch_frame = payload.Candidate(payload.PATCH, b"p"*30)
+        chunks = payload.Candidate(0, b"c"*16)
+        with patch.object(payload, "independent", return_value=full), \
+                patch.object(payload, "dependent", side_effect=[patch_frame, chunks]):
+            choose.add(a)
+            _, selected, info = choose.add(b)
+        self.assertEqual(info["chunk_trials_skipped"], 0)
+        self.assertEqual(info["order_fallbacks"], 1)
+        self.assertEqual(selected, chunks)
+
+    def test_patch_first_defers_to_full_comparisons_in_other_policies(self):
+        for i, options in enumerate((dict(checkpoints="fixed"), dict(policy="cold"), dict(bases="all"))):
+            auto = self.run_history(f"auto{i}", [self.paths[:3]], **options)
+            short = self.run_history(f"short{i}", [self.paths[:3]], strategy="patch-first", **options)
+            for row in short:
+                self.assertEqual(row.pop("chunk_trials_skipped"), 0)
+                self.assertEqual(row.pop("order_fallbacks"), 0)
+            self.assertEqual(auto, short)
+
+    def test_eviction_preserves_decisions_across_batches(self):
+        for i, bases in enumerate(("auto", "all", "previous")):
+            expected = self.run_history(f"a{i}", [self.paths], bases=bases)
+            for j, budget in enumerate((0, self.paths[0].stat().st_size)):
+                actual = self.run_history(f"b{i}{j}", [self.paths[:3], self.paths[3:]],
+                                          bases=bases, max_cache_bytes=budget)
+                self.assertEqual(actual, expected)
+
+    def test_evicted_sealed_prefix_and_repeat(self):
+        store, pins = self.root / "mixed", self.root / "pins"
+        digest = adaptive.pack(self.paths[:2], store, spacing=8)["catalog_sha256"]
+        series.init(store, ledger=pins, catalog_sha256=digest)
+        out = series.append(store, self.paths[2:5], ledger=pins, expected_version=2, max_cache_bytes=0)
+        self.assertEqual(out["decisions"][-1]["kind"], "alias")
+        self.assertEqual(out["decisions"][-1]["parent"], 1)
+        self.assertEqual(series.verify(store, ledger=pins)["verified_restores"], 5)
+
+    def test_no_receipt_if_evicted_staged_parent_is_damaged(self):
+        store, pins = self.root / "evicted", self.root / "pins"
+        series.init(store, ledger=pins)
+        original = selection.Selector.staged
+
+        def damage(chooser, row):
+            original(chooser, row)
+            self.assertEqual(chooser.cached_bytes, 0)
+            self.assertTrue(all(base.data is None for base in chooser.window))
+            if chooser.count == 1:
+                (store / "series" / row.filename(1)).write_bytes(b"damaged")
+
+        with patch.object(selection.Selector, "staged", damage), self.assertRaises(ValueError):
+            series.append(store, self.paths[:2], expected_version=0, ledger=pins, max_cache_bytes=0)
+        self.assertEqual(series.info(store, ledger=pins)["versions"], 0)

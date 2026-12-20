@@ -33,6 +33,8 @@ not rerun the selection algorithm or need the original Maya files.
 | Price every eligible earlier save | `--bases all` |
 | Limit prior original bytes decoded for each new checkout to 64 MiB | `--max-ancestor-bytes 67108864` with adaptive checkpoints |
 | Test only chunk references or only patches on dependent records | `--strategy chunks` or `--strategy patches` |
+| Try skipping expensive chunk comparisons on small ordered edits | `--strategy patch-first` with the numeric policy and adaptive checkpoints |
+| Limit previously decoded scenes retained by the selector | `--max-cache-bytes 16777216` for 16 MiB |
 
 An interval of eight forces independent versions 1, 9, 17 and so on. The
 absolute boundaries do not move when a batch ends or an extra full save
@@ -73,14 +75,45 @@ candidates for this save have the same fixed row and optional name cost.
 6. Verify the actual persisted objects and reconstructed SHA-256 digests
    before publishing the new ledger receipt.
 
-When equivalent appends use the same inputs, policies, spacing, batching
+With the default `auto` strategy, when equivalent appends use the same inputs, policies, spacing, batching
 and compressor builds, and no byte limit, the previous-version delta is
 always available between mandatory starts. Consequently, the selected
 payload can never exceed that simple fixed-predecessor candidate. This
 bound is relative to one candidate. An earlier full save can prevent a
 better future match with an older base. Sealed adaptive archives optimize
 a different unit and can be smaller. The selector also uses more CPU and
-keeps at most one open interval of verified originals in memory.
+keeps candidates for at most one open interval.
+
+### Optional patch-first search
+
+The default still compares both methods on the immediately preceding save.
+For `strategy="patch-first"`, the writer first prices a real patch. It may
+omit a chunk trial when the patch costs at most 1/64 of the full candidate
+and the scene still appears to be in order. It looks for twelve evenly
+spaced 64-byte slices of the new scene in the parent. At least nine must
+match in sequence. A slice found only before the current cursor prompts a
+full comparison, as do short scenes. Whole blocks moved around the file
+can make a very small patch, yet an even smaller chunk recipe.
+
+This is an opt-in heuristic. Sampling can miss a reorder and skipping a
+trial can increase storage. The previous-version size bound above applies
+to `auto`. With cold compression, fixed checkpoints or exhaustive base
+search the writer uses the usual comparisons. Both paths verify the chosen
+payload. The reader and stored record tags are unchanged.
+
+### Memory used by the writer
+
+The writer retains up to 64 MiB of decoded candidate scenes by default.
+Set `max_cache_bytes` in Python or pass `--max-cache-bytes` on each append.
+An evicted candidate stays eligible. The writer retains ranking information
+and reconstructs that candidate from verified archive records when needed,
+including records already staged in this transaction. Zero disables retention.
+Replay can take extra time. The cache does not change checkout dependencies.
+
+The limit covers only those scene bytes between choices. The current save,
+active replay chain, other decoder buffers, metadata, probes and compressor
+memory can raise process memory above the limit. Use `--max-ancestor-bytes`
+to control checkout replay separately.
 
 ### Interpreting the report
 
@@ -92,6 +125,8 @@ keeps at most one open interval of verified originals in memory.
 | `bases_encoded` | Number of earlier originals tried as delta bases. One base can involve several codecs. |
 | `depth` | Number of prior versions a single checkout decodes |
 | `ancestor_bytes` | Sum of those prior uncompressed lengths, excluding the requested output |
+| `chunk_trials_skipped` | Extra chunk trials omitted by the patch-first shortcut, recorded only in that mode |
+| `order_fallbacks` | Tiny patches that still received a chunk trial after the order check, recorded only in patch-first mode |
 
 For sealed parents the reader decodes the preceding revisions in the
 same sealed part. The byte budget includes these revisions. It excludes

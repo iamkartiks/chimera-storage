@@ -106,6 +106,10 @@ Zstandard and reversible numeric layouts for packed frames. `cold` adds XZ.
 The patch candidates preserve raw bytes, separate key times and values,
 or intern repeated time schedules. Exactly one encoding is stored.
 
+The development writer also accepts `--strategy patch-first` and
+`--max-cache-bytes`. Review the [time and memory tradeoffs](checkpoints.md#optional-patch-first-search)
+before changing either option. Both write the same record formats as v0.1.0.
+
 For chunks, both writer and reader derive first-use BLAKE3 IDs from the
 chosen parent using the same Maya and Gear boundaries. Only missing literals
 and the ordered recipe enter the child frame. This works even when the

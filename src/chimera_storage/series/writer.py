@@ -7,7 +7,7 @@ from secrets import token_bytes
 from ..adaptive import catalog, history, workflow
 from ..adaptive.trees import check_names, new_tree, relative_names, separate
 from . import ledger as log, reader
-from .selection import Selector
+from .selection import DEFAULT_CACHE_BYTES, Selector
 
 
 def _prepare(directory, ledger, prefix, spacing, named):
@@ -100,7 +100,8 @@ def _independent(a, b):
 
 def append(directory, sources, *, ledger, expected_version, expected_head=None,
            source_root=None, replica=None, policy="numeric", strategy="auto",
-           tickets=False, bases="auto", checkpoints="adaptive", max_ancestor_bytes=None):
+           tickets=False, bases="auto", checkpoints="adaptive", max_ancestor_bytes=None,
+           max_cache_bytes=DEFAULT_CACHE_BYTES):
     """Commit an ordered batch once. Never read earlier input paths or edit a workfile."""
     roots = [Path(directory), Path(ledger)]
     if replica is not None:
@@ -132,7 +133,8 @@ def append(directory, sources, *, ledger, expected_version, expected_head=None,
     catalog.validate_sources(paths)
     snapshot = catalog._snapshot(paths)
     before = state.summary()["archive_bytes"]
-    chooser = Selector(state, policy, strategy, bases, checkpoints, max_ancestor_bytes)
+    chooser = Selector(state, policy, strategy, bases, checkpoints, max_ancestor_bytes,
+                       max_cache_bytes)
     rows, decisions = [], []
     for number, (path, name, entry) in enumerate(zip(paths, names, snapshot[1]), expected_version+1):
         data = log.checked(path, entry[1], entry[0])
@@ -144,6 +146,7 @@ def append(directory, sources, *, ledger, expected_version, expected_head=None,
         if row.stored:
             for copy in copies:
                 log.store(copy.folder / row.filename(number), choice.blob)
+        chooser.staged(row)
         rows.append(row)
         decisions.append(dict(version=number, parent=parent or None, kind=row.kind,
                               payload_bytes=row.stored, reused_bytes=choice.reused_bytes,
