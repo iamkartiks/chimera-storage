@@ -115,6 +115,12 @@ active replay chain, other decoder buffers, metadata, probes and compressor
 memory can raise process memory above the limit. Use `--max-ancestor-bytes`
 to control checkout replay separately.
 
+During schedule encoding, long key arrays are split into batches of at most
+1,024 complete time/value pairs for tokenization. Each pair keeps the
+original number spelling and whitespace. The resulting time and value
+streams are identical to the whole-array representation. These batches
+do not add archive boundaries, records or restore dependencies.
+
 ### Interpreting the report
 
 `decisions` records the selected parent and kind plus the following fields.

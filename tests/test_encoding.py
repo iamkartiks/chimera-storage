@@ -87,3 +87,28 @@ class EncodingTests(unittest.TestCase):
                 if pair != expected[-1]:
                     expected.append(pair)
             self.assertEqual(calls, expected)
+
+    def test_schedule_pairs_cross_batch_boundaries_without_reserializing(self):
+        for count in (1, 1023, 1024, 1025, 2048, 3077):
+            header = b'//Maya ASCII 2025 scene\r\nsetAttr ".keyTimeValue[1:%d]" -type "double2" ' % count
+            times = [b'+%d.0e-1\t' % i for i in range(count)]
+            values = [b'-.000%d\r\n ' % i for i in range(count)]
+            values[-1] = b'-0'
+            raw = header + b''.join(a+b for a, b in zip(times, values)) + b';\r\n'
+            skeleton = header + b'\0;\r\n'
+            expected = b'MSL1' + schedule.BOUNDARY.join((skeleton, b''.join(times), b''.join(values)))
+            self.assertEqual(schedule.forward(raw), expected)
+            for variant in schedule.layouts(raw):
+                self.assertEqual(schedule.inverse(variant, len(raw)), raw)
+            for altered in (raw.replace(b'-0;', b'invalid;'), raw.replace(b'-0;', b'-0 11 2;')):
+                self.assertEqual(schedule.forward(altered), b'MSR1' + altered)
+
+    def test_schedule_interning_preserves_wide_ids_and_duplicate_rows(self):
+        for count in (255, 256, 257):
+            raw = b'//Maya ASCII 2025 scene\n' + b''.join(
+                b'setAttr ".ktv[0]" %d 3;\n' % (i % count) for i in range(count+1))
+            packed = schedule.forward(raw, intern=True)
+            self.assertTrue(packed.startswith(b'MSI1'))
+            width = 1 if count <= 256 else 2
+            self.assertTrue(packed.endswith((count-1).to_bytes(width, 'little') + bytes(width)))
+            self.assertEqual(schedule.inverse(packed, len(raw)), raw)

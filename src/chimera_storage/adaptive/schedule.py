@@ -18,6 +18,10 @@ _HEADER = re.compile(
     rb'\[(?P<first>\d{1,10})(?::(?P<last>\d{1,10}))?\]"\s+'
     rb'(?:-type\s+"(?P<type>\w+)"\s+)?'
 )
+# A dense array can contain millions of keys. Bound transient token lists
+# and only cut between complete time/value pairs, including their spacing.
+_RUN = re.compile(rb"(?:" + _PAIR.pattern + rb"){1,1024}")
+_TOKEN = re.compile(rb"\S+\s*")
 
 
 def command_end(data, start):
@@ -50,6 +54,21 @@ def command_end(data, start):
                     break
 
 
+def _row(data, pos, end, count):
+    times, values = [], []
+    while count > 0 and pos < end - 1:
+        run = _RUN.match(data, pos, end)
+        if not run:
+            return None
+        tokens = _TOKEN.findall(data, pos, run.end())
+        count -= len(tokens) // 2
+        times.append(b"".join(tokens[::2]))
+        values.append(b"".join(tokens[1::2]))
+        pos = run.end()
+    if count == 0 and pos == end - 1:
+        return b"".join(times), b"".join(values)
+
+
 def _arrays(data):
     """Find complete indexed key assignments outside comments and strings."""
     start = 3 if data.startswith(b"\xef\xbb\xbf") else 0
@@ -69,15 +88,9 @@ def _arrays(data):
         last = int(header["last"] or header["first"])
         if not first <= last <= 0xFFFFFFFF or last-first+1 > end-header.end():
             continue
-        pos = header.end()
-        for _ in range(last-first+1):
-            pair = _PAIR.match(data, pos, end)
-            if not pair:
-                break
-            pos = pair.end()
-        else:
-            if pos == end - 1:
-                yield header.end(), end
+        lanes = _row(data, header.end(), end, last-first+1)
+        if lanes is not None:
+            yield header.end(), end, lanes
 
 
 SEP = b"\x00"
@@ -94,19 +107,21 @@ def _split(data):
             (b".ktv[" not in data and b".keyTimeValue[" not in data)):
         return None
     chunks, times, values = [], [], []
+    source = memoryview(data)
+    schedules = {}
     last = 0
     try:
-        for pos, end in _arrays(data):
-            tokens = re.findall(rb"\S+\s*", data[pos:end-1])
-            chunks.append(data[last:pos])
+        for pos, end, (schedule, row) in _arrays(data):
+            # Many short headers are smaller than a memoryview object.
+            chunks.append(data[last:pos] if pos-last < 192 else source[last:pos])
             last = end - 1
-            times.append(b"".join(tokens[::2]))
-            values.append(b"".join(tokens[1::2]))
+            times.append(schedules.setdefault(schedule, schedule))
+            values.append(row)
     except ValueError:
         return None
     if not times:
         return None
-    chunks.append(data[last:])
+    chunks.append(source[last:])
     return SEP.join(chunks), times, values
 
 
@@ -127,12 +142,12 @@ def _encode(data, parts, intern):
         ids = {}
         order = [ids.setdefault(row, len(ids)) for row in times]
         width = _width(len(ids))
-        references = b"".join(i.to_bytes(width, "little") for i in order)
-        packed = (b"MSI1" + SIZE.pack(len(data)) +
-                  BOUNDARY.join((skeleton, SEP.join(ids), SEP.join(values), references)))
+        references = bytes(order) if width == 1 else b"".join(i.to_bytes(width, "little") for i in order)
+        packed = b"".join((b"MSI1", SIZE.pack(len(data)), skeleton, BOUNDARY, SEP.join(ids),
+                           BOUNDARY, SEP.join(values), BOUNDARY, references))
         if len(data) <= MAX_EXPANSION * len(packed):
             return packed
-    return b"MSL1" + BOUNDARY.join((skeleton, SEP.join(times), SEP.join(values)))
+    return b"".join((b"MSL1", skeleton, BOUNDARY, SEP.join(times), BOUNDARY, SEP.join(values)))
 
 
 def layouts(data):

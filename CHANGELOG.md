@@ -6,7 +6,8 @@
   `max_cache_bytes` or `series append --max-cache-bytes`. Evicted parents
   can be read back from verified storage. The budget covers the candidate
   cache only.
-- Reuse Maya schedule scans, reduce temporary numeric buffers and preserve
+- Reuse Maya schedule scans, read long key arrays in batches of up to
+  1,024 time/value pairs, reduce temporary numeric buffers and preserve
   the existing record format and default selection policy.
 - Try [patch-first](docs/checkpoints.md) with the numeric policy. This
   optional speed experiment can miss a smaller chunk recipe.
