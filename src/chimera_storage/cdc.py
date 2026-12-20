@@ -1,22 +1,30 @@
 """Chimera's two-phase Gear CDC over original file bytes."""
+from functools import lru_cache
 from typing import BinaryIO, Iterable, Iterator
 
 from blake3 import blake3
 
 
 GEAR = tuple(int.from_bytes(blake3(bytes([i])).digest(length=8), "big") for i in range(256))
-UINT64 = (1 << 64) - 1
 DEFAULT_SIZES = (4096, 16384, 65536)
+
+
+@lru_cache(maxsize=17)
+def _low_bits(mask):
+    # Only low bits are tested. Neither a left shift nor addition can move
+    # discarded high bits down, and the second phase uses a narrower mask.
+    return tuple(word & mask for word in GEAR)
 
 
 def _raw_cut(data: bytes, minimum: int, maximum: int, mask: int) -> int:
     middle = min(len(data), (minimum + maximum) // 2)
+    gear = _low_bits((mask << 1) | 1)
     gear_hash = 0
     for start, stop, phase_mask in ((minimum, middle, (mask << 1) | 1),
                                     (middle, len(data), mask)):
         for i in range(start, stop):
-            gear_hash = ((gear_hash << 1) + GEAR[data[i]]) & UINT64
-            if gear_hash & phase_mask == 0:
+            gear_hash = ((gear_hash << 1) + gear[data[i]]) & phase_mask
+            if not gear_hash:
                 return i + 1
     return len(data)
 

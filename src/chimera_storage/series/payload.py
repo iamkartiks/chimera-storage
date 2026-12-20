@@ -78,21 +78,41 @@ def _layout(data, mode):
     return data if mode == 0 else schedule.forward(data, intern=mode == 2)
 
 
+def _layouts(data, modes):
+    if modes == range(3):
+        yield data
+        yield from schedule.layouts(data)
+    else:
+        for mode in modes:
+            yield _layout(data, mode)
+
+
 def _zstd(data, parent, modes=range(3)):
     # Isolate CLI input names and remove temporary sources even on failure.
     with TemporaryDirectory() as folder:
         current = Path(folder) / "current"
         previous = None if parent is None else Path(folder) / "previous"
+        source = _layouts(data, modes)
+        prefixes = _layouts(parent, modes) if parent is not None else None
+        source_ok = prefix_ok = True
         for mode in modes:
-            packed = _layout(data, mode)
-            if len(packed) > MAX_SOURCE:
+            packed = next(source)
+            prefix = next(prefixes) if prefixes is not None else None
+            # An unchanged side keeps its last file and size check. If both
+            # repeat, the earlier, smaller tag already won the exact tie.
+            if packed is None and prefix is None:
                 continue
-            if parent is not None:
-                prefix = _layout(parent, mode)
-                if len(prefix) > MAX_SOURCE:
-                    continue
-                previous.write_bytes(prefix)
-            current.write_bytes(packed)
+            if packed is not None:
+                source_ok = len(packed) <= MAX_SOURCE
+                if source_ok:
+                    current.write_bytes(packed)
+            if prefix is not None:
+                prefix_ok = len(prefix) <= MAX_SOURCE
+                if prefix_ok:
+                    previous.write_bytes(prefix)
+            del packed, prefix
+            if not (source_ok and prefix_ok):
+                continue
             tag = (RAW if parent is None else PATCH) + mode
             yield Candidate(tag, codec.patch(current, previous))
 
@@ -199,7 +219,7 @@ def _frame(tag, blob, parent, size):
     if next_id != len(decoder.objects) + new:
         raise ValueError("MP02 literal count mismatch")
     output = _Output(size)
-    decoder.decode(blob if method == 0 else zlib.compress(raw, 0), output)
+    decoder.decode_raw(raw, output, stored_size=len(blob))
     return output.getvalue()
 
 

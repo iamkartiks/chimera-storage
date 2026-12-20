@@ -148,6 +148,10 @@ def append(directory, sources, *, ledger, expected_version, expected_head=None,
         decisions.append(dict(version=number, parent=parent or None, kind=row.kind,
                               payload_bytes=row.stored, reused_bytes=choice.reused_bytes,
                               new_chunks=choice.new_chunks, **details))
+        del data, choice
+    # The readback below must use stored records, without retaining another
+    # checkpoint's worth of original scene bytes while it replays them.
+    del chooser
 
     # A manifest and its payloads are unreachable until the new ledger slot exists.
     # Competing writers can have different batch lengths but share the same slot.

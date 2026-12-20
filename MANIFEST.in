@@ -10,3 +10,4 @@ include tests/test_series*.py
 include benchmarks/checkpoints.py tests/test_checkpoints.py
 include docs/checkpoints.md
 include CHANGELOG.md tools/build_zipapp.py tests/test_release.py
+include tests/test_encoding.py

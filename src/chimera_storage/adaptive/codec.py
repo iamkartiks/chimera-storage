@@ -151,6 +151,7 @@ def _choices(frame, cold):
             yield "numeric_zstd", _zstd().encode(filtered)
             if cold:
                 yield "numeric_xz", lzma.compress(filtered, preset=6)
+        del filtered
 
 
 def smallest(frame, policy):

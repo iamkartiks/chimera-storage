@@ -90,7 +90,8 @@ MAX_EXPANSION = 64
 
 def _split(data):
     """Keep the complete prefix of each validated command and its terminal ';'."""
-    if SEP in data or b"setAttr" not in data:
+    if (SEP in data or b"setAttr" not in data or
+            (b".ktv[" not in data and b".keyTimeValue[" not in data)):
         return None
     chunks, times, values = [], [], []
     last = 0
@@ -115,7 +116,10 @@ def _width(n):
 
 def forward(data: bytes, *, intern=False) -> bytes:
     """Encode an individual file deterministically. Never normalize numeric strings."""
-    parts = _split(data)
+    return _encode(data, _split(data), intern)
+
+
+def _encode(data, parts, intern):
     if parts is None:
         return b"MSR1" + data
     skeleton, times, values = parts
@@ -129,6 +133,18 @@ def forward(data: bytes, *, intern=False) -> bytes:
         if len(data) <= MAX_EXPANSION * len(packed):
             return packed
     return b"MSL1" + BOUNDARY.join((skeleton, SEP.join(times), SEP.join(values)))
+
+
+def layouts(data):
+    """Generate the two schedule encodings with one scan, in tag order.
+
+    None means the interned encoding is exactly the first one. The prefix
+    must also be identical to omit a patch trial.
+    """
+    parts = _split(data)
+    yield _encode(data, parts, False)
+    packed = _encode(data, parts, True) if parts is not None else None
+    yield packed if packed and packed.startswith(b"MSI1") else None
 
 
 def _tokens(row, pattern):
