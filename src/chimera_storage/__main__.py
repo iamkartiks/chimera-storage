@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import zlib
 
-from . import adaptive_cli, archive, compact, pack, restore, restore_version, series_cli, verify
+from . import __version__, adaptive_cli, archive, compact, pack, restore, restore_version, series_cli, verify
 from .archive import loose_health
 from .cdc import DEFAULT_SIZES
 from .formats import MODES
@@ -14,6 +14,7 @@ from .frames import INDEX_FORMATS
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="chimera-storage", description=__doc__)
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     history = commands.add_parser("pack", help="pack revisions supplied oldest first")
     history.add_argument("sources", type=Path, nargs="+")

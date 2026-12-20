@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chimera-storage"
-version = "0.1.0.dev0"
+dynamic = ["version"]
 description = "Lossless, content-defined storage for versioned creative workfiles"
 readme = "README.md"
 license = "MIT"
@@ -12,8 +12,16 @@ license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["blake3>=0.3.0"]
 
+[project.urls]
+Repository = "https://github.com/iamkartiks/chimera-storage"
+Documentation = "https://github.com/iamkartiks/chimera-storage/tree/main/docs"
+Releases = "https://github.com/iamkartiks/chimera-storage/releases"
+
 [project.scripts]
 chimera-storage = "chimera_storage.__main__:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "chimera_storage.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

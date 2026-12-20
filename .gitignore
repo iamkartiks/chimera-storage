@@ -28,6 +28,8 @@ dist/
 *.json
 *.jsonl
 *.zip
+*.pyz
+*.whl
 *.tar*
 *.zst
 data/

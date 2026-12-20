@@ -8,6 +8,11 @@ the input bytes, including whitespace, comments and line endings.
 This is a research prototype. Keep independent backups. The [benchmarks](docs/benchmarks.md)
 use generated text and check exact restoration without launching Maya.
 
+**[Download v0.1.0](https://github.com/iamkartiks/chimera-storage/releases/tag/v0.1.0)**
+or read the [release notes](CHANGELOG.md). For ongoing Maya work, start
+with the [incremental storage guide](docs/series.md). For a sequence of
+already completed saves, see [adaptive checkpoints](docs/adaptive.md).
+
 ![Six steps from a Maya ASCII save through shared chunks to a verified workfile](docs/figures/maya-workflow.svg)
 
 Read [what changes when an animator moves one key](docs/maya-ascii.md)
@@ -22,11 +27,13 @@ Use Python 3.10 or newer. From the repository root on Linux or macOS, run
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
+chimera-storage --version
 chimera-storage --help
 ```
 
 The Python import is `chimera_storage`. The package depends on `blake3`.
-No DCC installation is needed.
+No DCC installation is needed. For Maya series and adaptive storage, also
+install the [Zstandard prerequisites](docs/adaptive.md#try-two-generated-revisions).
 
 ## Try a two-version round trip
 
@@ -131,7 +138,8 @@ covers object IDs, verification and failure modes.
   every affected part.
 - The archive stores file content only. File permissions, application state,
   referenced assets, plug-ins and external caches remain separate.
-- This development version may change its archive format. Keep original workfiles.
+- The archive formats are experimental. Keep original workfiles and the
+  release used to create each archive.
 
 ## Develop and reproduce
 
