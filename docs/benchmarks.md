@@ -1,5 +1,8 @@
 # How much does an additional version cost?
 
+This page measures completed archives. To test incremental appends,
+see the [offline benchmark for ongoing histories](offline-benchmark.md).
+
 On twelve generated Maya ASCII revisions with one key changed per save,
 compaction reduced the last eleven saves from **17,555 to 2,110 bytes**.
 Including the first revision, the history shrank **13.6%**. Mixed edits

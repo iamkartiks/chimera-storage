@@ -1,5 +1,18 @@
 # Chimera Storage releases
 
+## Unreleased
+
+- Bound retained parent scenes to 64 MiB by default. Adjust this with
+  `max_cache_bytes` or `series append --max-cache-bytes`. Evicted parents
+  can be read back from verified storage. The budget covers the candidate
+  cache only.
+- Reuse Maya schedule scans, reduce temporary numeric buffers and preserve
+  the existing record format and default selection policy.
+- Try [patch-first](docs/checkpoints.md) with the numeric policy. This
+  optional speed experiment can miss a smaller chunk recipe.
+- [Benchmark locally](docs/offline-benchmark.md) with generated or approved inputs,
+  whole-file compression controls and an optional coarse report for review.
+
 ## v0.1.0 · 20 December 2026
 
 This first experimental release lets you add completed Maya ASCII saves to

@@ -6,6 +6,7 @@ import sys
 import zlib
 
 from . import __version__, adaptive_cli, archive, compact, pack, restore, restore_version, series_cli, verify
+from . import benchmark
 from .archive import loose_health
 from .cdc import DEFAULT_SIZES
 from .formats import MODES
@@ -48,9 +49,12 @@ def main(argv=None):
 
     adaptive_cli.register(commands)
     series_cli.register(commands)
+    benchmark.register(commands)
     args = parser.parse_args(argv)
     try:
-        if args.command == "adaptive":
+        if args.command == "benchmark":
+            result = benchmark.run(args)
+        elif args.command == "adaptive":
             result = adaptive_cli.run(args)
         elif args.command == "series":
             result = series_cli.run(args)
@@ -71,6 +75,9 @@ def main(argv=None):
                 restore(args.source, args.chunks, args.output)
             result = {"restored": True}
     except (ImportError, OSError, RuntimeError, ValueError, zlib.error) as exc:
+        if args.command == "benchmark" and not isinstance(exc, benchmark.BenchmarkError):
+            print("chimera-storage: benchmark failed. Check local inputs and permissions", file=sys.stderr)
+            return 1
         print(f"chimera-storage: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result))
