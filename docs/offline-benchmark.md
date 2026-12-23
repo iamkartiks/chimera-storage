@@ -1,12 +1,12 @@
 # Compare Maya histories offline
 
-The development CLI can measure the cost of one append per completed save.
+The v0.2.0 release candidate can measure the cost of one append per completed save.
 It checks every restored file against the original size and SHA-256. The
 benchmark runs locally, uses disposable archives and never launches Maya.
 It does not train a model, contact a service or submit results.
 
 Use the [series prerequisites](adaptive.md#try-two-generated-revisions) and
-an installed build of this branch. Run `chimera-storage --help` and look
+an installed candidate build. Run `chimera-storage --help` and look
 for `benchmark`. The command first appears after v0.1.0.
 
 ## Start with generated data
@@ -34,7 +34,9 @@ chimera-storage benchmark --history take/v1.ma take/v2.ma take/v3.ma \
 
 For sensitive names or many revisions, keep the paths out of shell history
 and process arguments. Save a local `histories.json` using this format.
-Relative paths start at the manifest's parent. Absolute paths also work.
+Use exactly one `histories` field, with one array per history. Repeated
+fields are rejected to prevent silently omitting inputs. Relative paths
+start at the manifest's parent. Absolute paths also work.
 
 ```json
 {
@@ -61,8 +63,16 @@ leave sensitive files behind. Keep the originals and independent backups.
 ## Read the local result
 
 Standard output contains **exact local totals**, even when using `--review`.
-Both output options require new, separate file paths. An input change,
-failed append or checkout mismatch aborts the comparison before reporting.
+Both output options require new, separate file paths. All input histories
+are checked before the first worker runs and again after the last one exits.
+A detected change, failed append or checkout mismatch stops reporting.
+These checks do not lock files. Benchmark stable copies.
+
+The program prepares both requested files before publishing either. Each
+file is published separately without overwriting existing files. A concurrent
+writer or an I/O error during publication may leave one complete report.
+Check the exit status before using either file.
+
 For each series, the writer uses numeric encoding, adaptive checkpoint
 selection, automatic parent search and the same cache setting.
 

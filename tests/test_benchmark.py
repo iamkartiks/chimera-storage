@@ -126,6 +126,17 @@ class BenchmarkTests(unittest.TestCase):
         self.assertFalse(self.exact.exists())
         self.assertFalse(self.review.exists())
 
+    def test_repeated_histories_field_cannot_discard_inputs(self):
+        groups = json.dumps([[str(p) for p in self.files]])
+        self.manifest.write_text('{"histories": ' + groups + ', "histories": ' + groups + '}')
+        with patch.object(benchmark, "_one", side_effect=ValueError("secret")) as worker:
+            error = self.checked("--manifest", self.manifest, "--report", self.exact,
+                                 "--review", self.review)
+        self.assertIn("single histories field", error)
+        worker.assert_not_called()
+        self.assertFalse(self.exact.exists())
+        self.assertFalse(self.review.exists())
+
     def test_worker_failure_and_mutation_publish_no_results(self):
         options = ["--history", *self.files, "--report", self.exact, "--review", self.review]
         with patch.object(benchmark, "_one", side_effect=ValueError("secret")):
@@ -160,6 +171,55 @@ class BenchmarkTests(unittest.TestCase):
                     benchmark._measure(self.files, expected, "auto", 8, 0)
         finally:
             os.chdir(cwd)
+
+    @unittest.skipUnless(shutil.which("zstd"), "series encoding requires zstd")
+    def test_earlier_history_changes_while_measuring_a_later_one(self):
+        other = [self.root / f"other-{i}.ma" for i in (1, 2)]
+        for path, raw in zip(other, self.originals):
+            path.write_bytes(raw)
+        measure = benchmark._one
+
+        def change_earlier(root, paths, *args):
+            if paths == other:
+                self.files[0].write_bytes(self.originals[0] + b"\n")
+            return measure(root, paths, *args)
+
+        with patch.object(benchmark, "_one", side_effect=change_earlier):
+            self.assertIn("Source changed", self.checked(
+                "--history", *self.files, "--history", *other,
+                "--report", self.exact, "--review", self.review))
+        self.assertFalse(self.exact.exists())
+        self.assertFalse(self.review.exists())
+
+    def test_preflight_includes_the_last_history(self):
+        with patch.object(benchmark, "_one", side_effect=ValueError("secret")) as worker:
+            self.checked("--history", *self.files, "--history", self.files[1],
+                         self.root / "secret-missing.ma", "--report", self.exact)
+        worker.assert_not_called()
+        self.assertFalse(self.exact.exists())
+
+    @unittest.skipUnless(shutil.which("zstd"), "series encoding requires zstd")
+    def test_inaccessible_review_parent_does_not_publish_exact_results(self):
+        bad = self.files[0] / "review.json"
+        self.checked("--history", *self.files, "--report", self.exact, "--review", bad)
+        self.assertFalse(self.exact.exists())
+        self.assertFalse(bad.exists())
+        self.assertEqual([p.read_bytes() for p in self.files], self.originals)
+
+    @unittest.skipUnless(shutil.which("zstd"), "series encoding requires zstd")
+    def test_failure_while_preparing_review_discards_staged_report(self):
+        create = benchmark.new_output
+        before = set(self.root.iterdir())
+
+        def fail_review(path):
+            if path == self.review:
+                raise OSError("secret")
+            return create(path)
+
+        with patch.object(benchmark, "new_output", side_effect=fail_review) as opened:
+            self.checked("--history", *self.files, "--report", self.exact, "--review", self.review)
+        self.assertEqual(opened.call_count, 2)
+        self.assertEqual(set(self.root.iterdir()), before)
 
     def test_bands_and_peak_aggregation(self):
         self.assertEqual(benchmark._band(400, 400), "equal")

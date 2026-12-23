@@ -1,4 +1,5 @@
 """Offline Maya comparisons. The optional review document has a fixed set of fields."""
+from contextlib import ExitStack
 from hashlib import sha256, shake_256
 import json
 import os
@@ -50,13 +51,23 @@ def _demo(root):
     return histories
 
 
+def _unique_fields(pairs):
+    # JSON's default last-value rule could silently drop entire histories.
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise BenchmarkError("Use a single histories field in the benchmark manifest")
+    return fields
+
+
 def _histories(args, root):
     if args.demo:
         return _demo(root)
     if args.history:
         return args.history
     try:
-        doc = json.loads(args.manifest.read_text(encoding="utf-8"))
+        doc = json.loads(args.manifest.read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
+    except BenchmarkError:
+        raise
     except (OSError, ValueError, RecursionError):
         raise BenchmarkError("Cannot read the benchmark input manifest") from None
     if (not isinstance(doc, dict) or set(doc) != {"histories"}
@@ -210,13 +221,23 @@ def review(report):
                                           for m in methods.values()))
 
 
-def _write(path, data):
-    with new_output(path) as dest:
+def _publish(args, report):
+    # Prepare both files before linking either. Each link is exclusive, but a
+    # competing writer or a disk failure can still interrupt the two links.
+    def prepare(path, data):
+        dest = stack.enter_context(new_output(path))
         dest.write((json.dumps(data, indent=2, sort_keys=True)+"\n").encode())
+        dest.flush()
+
+    with ExitStack() as stack:
+        if args.report:
+            prepare(args.report, report)
+        if args.review:
+            prepare(args.review, review(report))
 
 
 def run(args):
-    """Run local checks. Never send files or publish a partial benchmark."""
+    """Run offline checks and publish results only after every history passes."""
     from .adaptive import catalog
     from .adaptive.trees import separate
     from .series.selection import DEFAULT_CACHE_BYTES
@@ -228,6 +249,9 @@ def run(args):
     destinations = [p for p in (args.report, args.review) if p is not None]
     if any(os.path.lexists(p) for p in destinations):
         raise BenchmarkError("Benchmark reports need new destinations")
+    if any(os.path.lexists(parent) and not parent.is_dir()
+           for path in destinations for parent in path.parents):
+        raise BenchmarkError("Benchmark reports need writable parent directories")
     try:
         separate(*destinations)
     except ValueError:
@@ -240,6 +264,7 @@ def run(args):
     with TemporaryDirectory(dir=args.scratch, prefix="chimera-benchmark-") as tmp:
         root = Path(tmp).absolute()
         histories = _histories(args, root)
+        snapshots = []
         for index, paths in enumerate(histories):
             if len(paths) < 2:
                 raise BenchmarkError("Supply at least two ordered saves per history")
@@ -250,6 +275,8 @@ def run(args):
                 raise BenchmarkError(f"Check history {index+1} for unreadable, changed or unsupported .ma files") from None
             original += sum(size for size, _ in snapshot[1])
             versions += len(paths)
+            snapshots.append(snapshot)
+        for index, (paths, snapshot) in enumerate(zip(histories, snapshots)):
             sizes = {}
             # Rotate the first method to reduce systematic cache-order effects.
             order = index % len(methods)
@@ -262,9 +289,16 @@ def run(args):
                 if method != "whole_zstd6":
                     sizes[method] = row["archive_bytes"]
                 _add(results[method], row)
-            if catalog._snapshot(paths) != snapshot:
-                raise BenchmarkError("Source changed during the comparison")
             larger += sizes["patch-first"] > sizes["auto"]
+        # A previously measured history can change while a later one runs.
+        # Recheck the complete collection after the last worker exits.
+        try:
+            changed = any(catalog._snapshot(paths) != snapshot
+                          for paths, snapshot in zip(histories, snapshots))
+        except (OSError, ValueError):
+            changed = True
+        if changed:
+            raise BenchmarkError("Source changed during the comparison")
     frames = results.pop("whole_zstd6", None)
     if frames is not None and frames["verified_decodes"] != versions:
         raise BenchmarkError("Incomplete whole-file comparison")
@@ -279,8 +313,5 @@ def run(args):
                   methods=results)
     if frames is not None:
         report["whole_zstd6"] = frames
-    if args.report:
-        _write(args.report, report)
-    if args.review:
-        _write(args.review, review(report))
+    _publish(args, report)
     return report
