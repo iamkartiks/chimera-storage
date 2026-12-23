@@ -68,6 +68,12 @@ Retain each returned `head` outside the archive. Passing it as
 `--expected-head` also detects an older ledger with the same version count
 or a missing tail receipt. Without it the supplied ledger defines the current
 snapshot. The storage API accepts the same options as the CLI using underscores.
+For example, an older ledger can pass verification for two committed saves
+even when a newer copy contains four. To detect that situation, retain the
+latest successful append's `head` independently of both storage locations.
+Supply it to `verify`, `recover` and `restore-all` through `--expected-head`.
+Keep a protected copy of the ledger too. The head alone cannot rebuild it.
+
 `info` checks metadata only. `verify` replays every revision. For one checkout,
 `--expected-sha256` checks an independently known scene digest, and
 `--original-path` creates the recorded path under a new directory.
@@ -106,7 +112,7 @@ Zstandard and reversible numeric layouts for packed frames. `cold` adds XZ.
 The patch candidates preserve raw bytes, separate key times and values,
 or intern repeated time schedules. Exactly one encoding is stored.
 
-The development writer also accepts `--strategy patch-first` and
+The v0.2.0 release candidate also accepts `--strategy patch-first` and
 `--max-cache-bytes`. Review the [time and memory tradeoffs](checkpoints.md#optional-patch-first-search)
 before changing either option. Both write the same record formats as v0.1.0.
 

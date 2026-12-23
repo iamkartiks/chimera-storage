@@ -92,9 +92,13 @@ class Base:
         return self.ancestors + self.size, self.depth + 1, -self.number
 
 
-def _representative(base, bases):
-    """A repeated original gives identical deltas. Use the cheapest path to it."""
-    return min((b for b in bases if b.matches(base)), key=lambda b: b.cost)
+def _cheapest_match(target, bases):
+    """Replay an evicted base only if it can beat the best exact match."""
+    best = None
+    for candidate in bases:
+        if (best is None or candidate.cost < best.cost) and candidate.matches(target):
+            best = candidate
+    return best
 
 
 def _similar(data, bases):
@@ -109,7 +113,7 @@ def _similar(data, bases):
         tie = base.cost if shared else (-base.number,)
         return -shared, abs(base.size-len(data)), tie
 
-    return _representative(min(bases, key=rank), bases)
+    return _cheapest_match(min(bases, key=rank), bases)
 
 
 class Selector:
@@ -171,9 +175,8 @@ class Selector:
         if not eligible:
             return None, payload.independent(data, self.policy), "replay_limit", 0
         target = Base(self.count+1, data, 0, 0)
-        repeats = [b for b in eligible if b.matches(target)]
-        if repeats:
-            base = min(repeats, key=lambda b: b.cost)
+        base = _cheapest_match(target, eligible)
+        if base is not None:
             return base, payload.Candidate(payload.ALIAS, b"", len(data), 0), "repeat", 0
 
         full = payload.independent(data, self.policy) if self.adaptive else None
@@ -202,7 +205,7 @@ class Selector:
         elif self.bases == "auto":
             # Equivalent originals give the same encodings. Pick the cheaper
             # path and preserve the other trial for a genuinely different take.
-            previous = _representative(eligible[-1], eligible)
+            previous = _cheapest_match(eligible[-1], eligible)
             eligible = [b for b in eligible if not b.matches(previous)] + [previous]
         best = eligible[-1]
         winner = delta(best)

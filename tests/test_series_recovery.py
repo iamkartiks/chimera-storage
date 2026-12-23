@@ -104,6 +104,23 @@ class SeriesRecoveryTests(unittest.TestCase):
         series.restore(self.out, path, ledger=self.ledger, version=4)
         self.assertEqual(path.read_bytes(), self.scenes[3].read_bytes())
 
+    def test_last_trusted_head_detects_a_consistent_but_stale_backup(self):
+        series.init(self.store, ledger=self.ledger)
+        first = series.append(self.store, self.scenes[:2], ledger=self.ledger, expected_version=0)
+        frozen = self.root / "frozen-receipts"
+        shutil.copytree(self.ledger, frozen)
+        series.replicate(self.store, self.replica, ledger=frozen, expected_head=first["head"])
+        latest = series.append(self.store, self.scenes[2:], ledger=self.ledger,
+                               expected_version=2, expected_head=first["head"])
+        for archive in (self.store, self.replica):
+            self.assertEqual(series.verify(archive, ledger=frozen)["verified_restores"], 2)
+            with self.assertRaises(ValueError):
+                series.verify(archive, ledger=frozen, expected_head=latest["head"])
+        with self.assertRaises(ValueError):
+            series.recover(self.store, self.replica, self.out, ledger=frozen,
+                           expected_head=latest["head"])
+        self.assertFalse(self.out.exists())
+
     def test_no_publication_on_wrong_ledger_stale_head_or_missing_object(self):
         self.create()
         series.replicate(self.store, self.replica, ledger=self.ledger)

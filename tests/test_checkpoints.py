@@ -222,6 +222,17 @@ class CheckpointTests(unittest.TestCase):
                 self.assertEqual(row.pop("order_fallbacks"), 0)
             self.assertEqual(auto, short)
 
+    def test_evicted_repeats_only_replay_the_best_exact_parent(self):
+        # Different save paths, identical scene bytes. With no resident
+        # parents every byte comparison must read the archive again.
+        for path in self.paths[1:]:
+            path.write_bytes(self.paths[0].read_bytes())
+        with patch.object(selection.reader, "one", wraps=selection.reader.one) as replay:
+            decisions = self.run_history("repeat", [self.paths], max_cache_bytes=0)
+        self.assertEqual([row["parent"] for row in decisions[1:]], [1] * 7)
+        self.assertEqual([row["kind"] for row in decisions[1:]], ["alias"] * 7)
+        self.assertEqual(replay.call_count, 7)
+
     def test_eviction_preserves_decisions_across_batches(self):
         for i, bases in enumerate(("auto", "all", "previous")):
             expected = self.run_history(f"a{i}", [self.paths], bases=bases)
