@@ -1,11 +1,18 @@
 # Chimera Storage releases
 
-## Unreleased
+## v0.2.0rc1 · Release candidate
+
+This candidate keeps automatic selection as the default and retains the
+v0.1.0 record format. No history migration is required. Use a separate
+environment for evaluation and keep your existing independent backups.
 
 - Bound retained parent scenes to 64 MiB by default. Adjust this with
   `max_cache_bytes` or `series append --max-cache-bytes`. Evicted parents
   can be read back from verified storage. The budget covers the candidate
   cache only.
+- Avoid replaying more expensive parents once a cheaper exact match is
+  verified. Repeated saves still use the same parent ranking and exact
+  byte comparison.
 - Reuse Maya schedule scans, read long key arrays in batches of up to
   1,024 time/value pairs, reduce temporary numeric buffers and preserve
   the existing record format and default selection policy.
@@ -13,6 +20,9 @@
   optional speed experiment can miss a smaller chunk recipe.
 - [Benchmark locally](docs/offline-benchmark.md) with generated or approved inputs,
   whole-file compression controls and an optional coarse report for review.
+- The benchmark checks the entire input set before and after measurement,
+  rejects repeated manifest fields and prepares both reports before publishing
+  either file. Each report has its own final publication step.
 
 ## v0.1.0 · 20 December 2026
 
