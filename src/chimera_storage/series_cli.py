@@ -16,13 +16,16 @@ def register(commands):
     append.add_argument("--expected-version", type=int, required=True,
                         help="current committed count, zero for a fresh series")
     append.add_argument("--policy", choices=("numeric", "cold"), default="numeric")
-    append.add_argument("--strategy", choices=("auto", "chunks", "patches"), default="auto")
+    append.add_argument("--strategy", choices=("auto", "chunks", "patches", "patch-first"), default="auto",
+                        help="patch-first can skip chunk trials for tiny numeric patches")
     append.add_argument("--bases", choices=("auto", "previous", "all"), default="auto",
                         help="search verified parents in the current checkpoint")
     append.add_argument("--checkpoints", choices=("adaptive", "fixed"), default="adaptive",
                         help="allow early independent saves, or use only fixed boundaries")
     append.add_argument("--max-ancestor-bytes", type=int,
                         help="limit decoded prior scene bytes for each new checkout")
+    append.add_argument("--max-cache-bytes", type=int,
+                        help="retained candidate scene bytes (default 64 MiB, zero replays from storage)")
     mode = append.add_mutually_exclusive_group()
     mode.add_argument("--source-root", type=Path, help="required for named scenes")
     mode.add_argument("--tickets", action="store_true", help="inputs are adaptive enqueue tickets")
@@ -60,6 +63,8 @@ def run(args):
                            spacing=args.spacing, named=args.named)
     check = dict(ledger=args.ledger, expected_head=args.expected_head)
     if args.action == "append":
+        if args.max_cache_bytes is not None:
+            check["max_cache_bytes"] = args.max_cache_bytes
         return series.append(src, args.sources, expected_version=args.expected_version,
                              replica=args.replica, source_root=args.source_root,
                              bases=args.bases, checkpoints=args.checkpoints,

@@ -71,6 +71,13 @@ class Decoder:
         buf = memoryview(inflater.decompress(frame))
         if not inflater.eof or inflater.unused_data or len(buf) < HEADER.size:
             raise ValueError("Incomplete or trailing frame data")
+        return self.decode_raw(buf, output, stored_size=len(frame))
+
+    def decode_raw(self, buf, output=None, *, stored_size):
+        """Verify an already inflated frame with the same object and file checks."""
+        buf = memoryview(buf)
+        if len(buf) < HEADER.size:
+            raise ValueError("Incomplete frame data")
         magic, count, new, expected = HEADER.unpack_from(buf)
         offsets = HEADER.size + count * UINT.size
         start = offsets + new * UINT.size
@@ -115,5 +122,5 @@ class Decoder:
         self.objects.extend(pending)
         self.index.update(additions)
         if self.on_revision is not None:
-            self.on_revision(magic, refs, len(frame))
+            self.on_revision(magic, refs, stored_size)
         return sha.digest()

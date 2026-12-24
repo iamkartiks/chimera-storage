@@ -18,6 +18,7 @@ MASK = (1 << 32) - 1
 COMMAND = re.compile(rb'setAttr\s[^";]{0,96}"\.(?:n|vt|pt|uvst|ed|fc)\[[^";]{0,100}"')
 TOKEN = re.compile(rb'(?<=\s)-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?(?=\s|;)')
 MARK = re.compile(rb"[\x01-\x05]")
+BLOCK = 65536
 NEGATIVE, POSITIVE = b"\x01", b"\x02"
 # These are spelling recipes. A decimal which fails all three stays literal.
 SPELL = {b"\x03": lambda x: b"%.8g" % x,
@@ -58,14 +59,14 @@ def _difference(data, *, decode=False):
     return out
 
 
-def _split(payload):
+def _split(payload, start, stop):
     floats, ints = bytearray(), bytearray()
 
     def token(m):
         t = m[0]
         if not 2 <= len(t) <= 32:
             return t
-        if b"." not in t and b"e" not in t and b"E" not in t:
+        if t.isdigit() or (t[0] == 45 and t[1:].isdigit()):
             if t == b"-0":
                 return t
             v = int(t)
@@ -87,24 +88,30 @@ def _split(payload):
         return t
 
     # Consume each interval once, even for a payload ending mid-command.
-    # A regex substitution over a million numbers builds a very large list.
+    # A single regex substitution over a million numbers builds a very
+    # large list. Use bounded substitutions and stream unusually long runs.
     layout = bytearray()
-    scan = pos = 0
+    scan = pos = start
     while True:
-        header = COMMAND.search(payload, scan)
+        header = COMMAND.search(payload, scan, stop)
         if not header:
             break
-        end = payload.find(b";", header.end())
+        end = payload.find(b";", header.end(), stop)
         if end < 0:
             break
         scan = end + 1
         if scan - header.start() <= 96:
             continue
+        if scan - header.start() <= BLOCK:
+            layout.extend(memoryview(payload)[pos:header.start()])
+            layout.extend(TOKEN.sub(token, payload[header.start():scan]))
+            pos = scan
+            continue
         for match in TOKEN.finditer(payload, header.start(), scan):
             layout.extend(payload[pos:match.start()])
             layout.extend(token(match))
             pos = match.end()
-    layout.extend(payload[pos:])
+    layout.extend(memoryview(payload)[pos:stop])
     return layout, floats, ints
 
 
@@ -112,20 +119,20 @@ def variants(frame, *, index_only=False):
     """Try the index alone, then both integer layouts. Keep word order for floats."""
     mid, start, end = _layout(frame)
     index = (_planes(_difference(frame[HEADER.size:mid])) + _planes(frame[mid:start]))
-    payload = frame[start:end]
-    if MARK.search(payload):
+    if MARK.search(frame, start, end):
         return
+    orig = memoryview(frame)
     if start > HEADER.size:
-        yield META.pack(MAGIC, len(frame), 0, 0, 0) + frame[:HEADER.size] + index + frame[start:]
+        yield b"".join((META.pack(MAGIC, len(frame), 0, 0, 0), orig[:HEADER.size], index, orig[start:]))
     if index_only:
         return
-    layout, floats, ints = _split(payload)
+    layout, floats, ints = _split(frame, start, end)
     if not floats and not ints:
         return
-    common = frame[:HEADER.size] + index + layout + floats
     for flag in ((0, DELTA) if ints else (0,)):
         head = META.pack(MAGIC, len(frame), flag, len(floats), len(ints))
-        yield head + common + _planes(_difference(ints) if flag else ints) + frame[end:]
+        yield b"".join((head, orig[:HEADER.size], index, layout, floats,
+                        _planes(_difference(ints) if flag else ints), orig[end:]))
 
 
 def inverse(data, limit):
@@ -134,7 +141,7 @@ def inverse(data, limit):
     magic, size, flags, nf, ni = META.unpack_from(data)
     if magic != MAGIC or flags not in (0, DELTA) or (nf | ni) & 3 or size > limit:
         raise ValueError("Invalid numeric header")
-    buf = data[META.size:]
+    buf = memoryview(data)[META.size:]
     mid, start, end = _layout(buf)
     fpos, ipos = end - ni - nf, end - ni
     if fpos < start or size < start + len(buf) - end:
@@ -145,29 +152,34 @@ def inverse(data, limit):
     out = bytearray(buf[:HEADER.size])
     out.extend(_difference(_words(buf[HEADER.size:mid]), decode=True))
     out.extend(_words(buf[mid:start]))
-    i, f, pos = 0, fpos, start
-    for match in MARK.finditer(buf, start, fpos):
-        out.extend(buf[pos:match.start()])
+    integers = UINT.iter_unpack(ints)
+    floats = FLOAT.iter_unpack(buf[fpos:ipos])
+
+    def restore(match):
         key = match[0]
         if key in SPELL:
-            if f >= ipos:
+            word = next(floats, None)
+            if word is None:
                 raise ValueError("Missing packed float")
-            value, = FLOAT.unpack_from(buf, f)
+            value, = word
             if not math.isfinite(value):
                 raise ValueError("Nonfinite packed float")
-            out.extend(SPELL[key](value))
-            f += 4
-        else:
-            if i >= ni:
-                raise ValueError("Missing packed integer")
-            n, = UINT.unpack_from(ints, i)
-            out.extend(b"%d" % (~n if key == NEGATIVE else n))
-            i += 4
-        if len(out) > size:
+            return SPELL[key](value)
+        word = next(integers, None)
+        if word is None:
+            raise ValueError("Missing packed integer")
+        n, = word
+        return b"%d" % (~n if key == NEGATIVE else n)
+
+    # Markers are single bytes, so no spill between bounded blocks is needed.
+    remaining = size - (len(buf) - end)
+    for pos in range(start, fpos, BLOCK):
+        block = MARK.sub(restore, buf[pos:min(fpos, pos+BLOCK)])
+        if len(out) + len(block) > remaining:
             raise ValueError("Numeric expansion exceeds original extent")
-        pos = match.end()
-    if i != ni or f != ipos or len(out) + fpos - pos + len(buf) - end != size:
+        out.extend(block)
+    if (next(integers, None) is not None or next(floats, None) is not None
+            or len(out) != remaining):
         raise ValueError("Numeric stream length mismatch")
-    out.extend(buf[pos:fpos])
     out.extend(buf[end:])
     return bytes(out)

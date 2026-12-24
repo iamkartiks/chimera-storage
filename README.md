@@ -13,6 +13,11 @@ or read the [release notes](CHANGELOG.md). For ongoing Maya work, start
 with the [incremental storage guide](docs/series.md). For a sequence of
 already completed saves, see [adaptive checkpoints](docs/adaptive.md).
 
+**v0.2.0rc1** adds an [offline comparison](docs/offline-benchmark.md).
+After installing this checkout, run `chimera-storage benchmark --demo --controls`
+to compare independent saves, chunks, patches and the optional patch-first search.
+The published v0.1.0 CLI predates this command.
+
 ![Six steps from a Maya ASCII save through shared chunks to a verified workfile](docs/figures/maya-workflow.svg)
 
 Read [what changes when an animator moves one key](docs/maya-ascii.md)

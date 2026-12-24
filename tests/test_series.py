@@ -272,7 +272,8 @@ class SeriesTests(unittest.TestCase):
         cli("replicate", "--output", replica)
         cli("append", *self.paths[1:3], "--source-root", self.files, "--expected-version", "1",
             "--replica", replica, "--policy", "cold", "--strategy", "patches",
-            "--bases", "all", "--checkpoints", "adaptive", "--max-ancestor-bytes", "65536")
+            "--bases", "all", "--checkpoints", "adaptive", "--max-ancestor-bytes", "65536",
+            "--max-cache-bytes", "0", "--strategy", "patch-first")
         cli("append", self.paths[3], "--source-root", self.files, "--expected-version", "1",
             success=False)
         self.assertEqual(cli("info")["versions"], 3)
